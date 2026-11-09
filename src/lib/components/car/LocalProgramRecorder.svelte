@@ -9,7 +9,7 @@
         mode?: string; context: Record<string, any>; preferences: Record<string, any>; tracks: CarModeTrack[]};
     export let controller: {snapshot: () => Snapshot; prepare: (ranks: number[]) => Snapshot;
         reserve: () => boolean; start: () => Promise<void>; stop: (message?: string) => void;
-        loadRock: (code: string, target: Record<string, any>, cancelled: () => boolean) => Promise<Snapshot>};
+        loadBluesJazz: (code: string, target: Record<string, any>, cancelled: () => boolean) => Promise<Snapshot>};
     type Plan = {suffix: string; ranks: number[]};
     let opened = false;
     let key = '';
@@ -20,7 +20,7 @@
     let running = false;
     let stopping = false;
     let busy = false; // Keep Start locked until pending requests from Stop have settled.
-    const rockCodes = Array.from({length: 64}, (_, i) => `N-${String(i + 1).padStart(3, '0')}`);
+    const bluesJazzCodes = Array.from({length: 64}, (_, i) => `N-${String(i + 1).padStart(3, '0')}`);
     let batchProgress = '';
     let batchProgram = '';
     let connecting = false;
@@ -80,7 +80,7 @@
     }
     function plans(snapshot: Snapshot): Plan[] {
         const last = recordingLastRank(snapshot);
-        if (choice === 'all' || choice === 'rock-en') return Array.from({length: Math.ceil(last / 9)}, (_, i) => section(i + 1, last));
+        if (choice === 'all' || choice === 'blues-jazz-en') return Array.from({length: Math.ceil(last / 9)}, (_, i) => section(i + 1, last));
         if (choice !== 'favs') return [section(Number(choice), last)];
         const isCollection = snapshot.mode === 'collection';
         const group = snapshot.tracks[0]?.favoriteGroup ?? (isCollection
@@ -134,7 +134,7 @@
                 const first = i * 9 + 1;
                 return {value: String(i + 1), label: `Record section ${i + 1} — tracks ${first}–${Math.min(first + 8, last)}`};
             });
-            if (!['all', 'favs', 'rock-en'].includes(choice) && Number(choice) > sectionCount) choice = '1';
+            if (!['all', 'favs', 'blues-jazz-en'].includes(choice) && Number(choice) > sectionCount) choice = '1';
         } catch (e) { sectionChoices = []; message = errorText(e); }
 
         const name = (event as CustomEvent<{name: string}>).detail?.name;
@@ -166,9 +166,9 @@
         // Reserve the Spotify window in this actual click, before asynchronous requests.
         if (busy || stopping) return;
         const initial = controller.snapshot();
-        const isRockBatch = choice === 'rock-en';
-        if (isRockBatch && initial.language !== 'en') {
-            message = 'Choose English before starting the Rock batch.'; return;
+        const isBluesJazzBatch = choice === 'blues-jazz-en';
+        if (isBluesJazzBatch && initial.language !== 'en') {
+            message = 'Choose English before starting the Blues Jazz batch.'; return;
         }
         const initialPreferences = JSON.stringify(initial.preferences);
         let snapshot = initial;
@@ -178,7 +178,7 @@
         running = true; busy = true; batchProgress = ''; batchProgram = ''; files = []; skippedFiles = []; folder = ''; session = ''; run = '';
         try {
             if (!key.trim()) throw new Error('Connect the Windows recorder first.');
-            const match = /^([NC])?-?(\d{1,3})$/i.exec((isRockBatch ? rockCodes[0] : code).trim());
+            const match = /^([NC])?-?(\d{1,3})$/i.exec((isBluesJazzBatch ? bluesJazzCodes[0] : code).trim());
             if (!match || +match[2] < 1) throw new Error('Enter a Nostalgia N-xxx or Collections C-xxx program code.');
             const prefix = (match[1] || (snapshot.mode === 'collection' ? 'C' : 'N')).toUpperCase();
             const firstCode = `${prefix}-${String(+match[2]).padStart(3, '0')}`;
@@ -192,30 +192,30 @@
             };
             // Validate all catalog destinations before starting the first capture.
             const programs: {code: string; catalog: any}[] = [];
-            for (const program of isRockBatch ? rockCodes : [firstCode]) {
+            for (const program of isBluesJazzBatch ? bluesJazzCodes : [firstCode]) {
                 assertReady();
                 const catalog = await lookupProgramCode(program);
                 assertReady();
-                if (isRockBatch) {
-                    if (catalog.kind !== 'nostalgia' || catalog.target?.genre_slug !== 'rock') continue;
+                if (isBluesJazzBatch) {
+                    if (catalog.kind !== 'nostalgia' || !/^(?:bluesjazz|jazzblues)$/.test(String(catalog.target?.genre_slug ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''))) continue;
                 }
                 programs.push({code: program, catalog});
             }
-            if (isRockBatch) {
+            if (isBluesJazzBatch) {
                 programs.sort((a, b) => a.catalog.target.decade_slug.localeCompare(b.catalog.target.decade_slug));
                 const expected = Array.from({length: 8}, (_, i) => `${1950 + i * 10}s`);
                 if (programs.length !== 8 || programs.some((p, i) => p.catalog.target.decade_slug !== expected[i]))
-                    throw new Error('Expected one Rock program per decade, 1950s–2020s. Nothing started.');
+                    throw new Error('Expected one Blues Jazz program per decade, 1950s–2020s. Nothing started.');
             }
             try { wakeLock = await (navigator as any).wakeLock?.request('screen'); } catch { /* Keep PC awake manually if unavailable. */ }
             for (const [index, program] of programs.entries()) {
                 assertReady();
                 const normalizedCode = program.code;
                 const catalog = program.catalog;
-                if (isRockBatch) {
-                    batchProgress = `Rock English · Program ${index + 1}/${programs.length} · ${normalizedCode}`;
+                if (isBluesJazzBatch) {
+                    batchProgress = `Blues Jazz English · Program ${index + 1}/${programs.length} · ${normalizedCode}`;
                     message = `Loading ${normalizedCode}…`;
-                    snapshot = await controller.loadRock(normalizedCode, catalog.target, cancelled);
+                    snapshot = await controller.loadBluesJazz(normalizedCode, catalog.target, cancelled);
                     assertReady();
                     code = normalizedCode;
                 }
@@ -231,7 +231,7 @@
                 if (!matchesNostalgia && !matchesCollection) throw new Error('The program code does not match the loaded program.');
                 let jobs = plans(snapshot);
                 if (ticket !== generation || disposed) throw new Error('Recording cancelled.');
-                if (choice === 'all' || isRockBatch) {
+                if (choice === 'all' || isBluesJazzBatch) {
                     if (helper.skip_existing !== true) throw new Error('Update and restart recorder_service.py to use Record All with Supabase checking.');
                     message = 'Checking Supabase for existing recordings…';
                     const checked = await api('/existing', {program: normalizedCode,
@@ -300,7 +300,22 @@
                         } else pausedSince = 0;
                         const nextMarker = `${state.rank}/${state.phase}/${state.completed.length}`;
                         if (nextMarker !== marker) { stalledSince = Date.now(); marker = nextMarker; }
-                        if (Date.now() - stalledSince > 15 * 60 * 1000) throw new Error('Playback stalled for 15 minutes.');
+                        // Allow long songs to finish before declaring a stalled phase.
+                        const timedTrack = state.tracks.find(
+                            t => Number(t.rank) === Number(state.rank)
+                        ) as {durationSeconds?: number; durationMs?: number} | undefined;
+                        const expectedSeconds = Number(
+                            timedTrack?.durationSeconds ??
+                            ((timedTrack?.durationMs ?? 0) / 1000)
+                        );
+                        const stallLimitMs =
+                            state.phase === 'track' &&
+                            Number.isFinite(expectedSeconds) &&
+                            expectedSeconds > 0
+                                ? Math.max(15 * 60 * 1000, (expectedSeconds + 120) * 1000)
+                                : 15 * 60 * 1000;
+                        if (Date.now() - stalledSince > stallLimitMs)
+                            throw new Error('Playback exceeded its expected phase duration. Partial recording retained.');
                         message = `Recording ${started.file} · Track ${state.rank} · ${state.phase} · ${state.completed.length}/${plan.ranks.length} finished`;
                         await new Promise(resolve => setTimeout(resolve, 250));
                     }
@@ -312,7 +327,7 @@
                 }
             } // Next catalog program; completed sections have already been finalized.
             controller.stop();
-            message = `${isRockBatch ? 'English Rock batch finished.' : 'Recording finished.'}${skippedFiles.length ? ` Skipped ${skippedFiles.length} existing sections.` : ''} Listen to the MP3s to check narration, music and song endings. Check the recorder terminal for upload results.`;
+            message = `${isBluesJazzBatch ? 'English Blues Jazz batch finished.' : 'Recording finished.'}${skippedFiles.length ? ` Skipped ${skippedFiles.length} existing sections.` : ''} Listen to the MP3s to check narration, music and song endings. Check the recorder terminal for upload results.`;
         } catch (e) {
             // A cancelled preflight must not stop a newer recording attempt.
             if (ticket === generation && !disposed) await abort(`${batchProgram ? batchProgram + ': ' : ''}${errorText(e)}`);
@@ -351,10 +366,10 @@
                     <option value={sectionChoice.value}>{sectionChoice.label}</option>
                 {/each}
                 <option value="all">Record all sections — skip existing ({sectionCount} sections)</option>
-                <option value="rock-en">All English Rock Batch — all 8 decades, skip existing</option>
+                <option value="blues-jazz-en">All English Blues Jazz Batch — all 8 decades, skip existing</option>
                 <option value="favs">Record Favorites only — one MP3</option>
             </select></label>
-            {#if choice === 'rock-en'}<p class="hint">English Rock: all 8 decades, 1950s–2020s. Finds the Rock program codes in the catalog before recording. Records every section using your current narration settings. Checks Supabase and skips existing sections in each program. Stops on an error. Restart this batch to check again and continue with missing sections.</p>{/if}
+            {#if choice === 'blues-jazz-en'}<p class="hint">English Blues Jazz: all 8 decades, 1950s–2020s. Finds the Blues Jazz program codes in the catalog before recording. Records every section using your current narration settings. Checks Supabase and skips existing sections in each program. Stops on an error. Restart this batch to check again and continue with missing sections.</p>{/if}
             {#if choice === 'all'}<p class="hint">Checks this program and narration language in Supabase first. Sections with both an MP3 and JSON are skipped. Only missing sections are recorded. Individual section choices still allow recording a new version.</p>{/if}
             <p>Includes music and your current narration settings. Tracks play in ascending order, including previously played tracks. Favorites use only this program’s starred songs.</p>
             <p class="hint">Keep this tab visible and the PC awake. Use Spotify playback in this browser on this PC. Other computer sounds will also be captured.</p>

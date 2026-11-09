@@ -3260,12 +3260,12 @@
     }
     // TOPSPOT_ROCK_EN_BATCH_V1: load through the normal program loader without
     // navigating away from the recorder or losing the reserved Spotify window.
-    async function localRecorderLoadRock(code: string, target: Record<string, any>, cancelled: () => boolean) {
+    async function localRecorderLoadBluesJazz(code: string, target: Record<string, any>, cancelled: () => boolean) {
         const decades = Array.from({length: 8}, (_, i) => `${1950 + i * 10}s`);
         const index = decades.indexOf(target?.decade_slug);
         if (!localRecorderEnabled() || cancelled()) throw new Error('Recording cancelled.');
-        if (!/^N-\d{3}$/.test(code) || index < 0 || target?.genre_slug !== 'rock')
-            throw new Error('Invalid Rock batch destination.');
+        if (!/^N-\d{3}$/.test(code) || index < 0 || !/^(?:bluesjazz|jazzblues)$/.test(String(target?.genre_slug ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')))
+            throw new Error('Invalid Blues Jazz batch destination.');
         if (localRecorderState.active || get(isPlaying)) throw new Error('Stop playback before loading the next program.');
         if (requests.length) throw new Error('Clear Requests before recording.');
         const previous = get(currentSelection);
@@ -3293,7 +3293,7 @@
     }
     const localRecorderController = {snapshot: localRecorderSnapshot, prepare: localRecorderPrepare,
         reserve: () => spotify.prepareAutoWindow(), start: localRecorderStart,
-        stop: (message = '') => localRecorderStop(message), loadRock: localRecorderLoadRock};
+        stop: (message = '') => localRecorderStop(message), loadBluesJazz: localRecorderLoadBluesJazz};
     onMount(() => {
         localRecorderMounted = localRecorderEnabled();
         return () => { if (localRecorderState.active) localRecorderStop('Recording page closed.'); };
