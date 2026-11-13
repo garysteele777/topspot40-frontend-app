@@ -1,4 +1,5 @@
 <script lang="ts">
+    import TutorialLink from '$lib/components/journey/TutorialLink.svelte';
     import {goto} from '$app/navigation';
     import {onMount, tick} from 'svelte';
     import {get} from 'svelte/store';
@@ -697,6 +698,9 @@
                                     {:else}
                                         <button class="browse-primary" type="button" on:click={() => startExperience('program')}>{mobileProgramCopy[language].docuseries} <span aria-hidden="true">→</span></button>
                                     {/if}
+                                    {#if choice === 'nostalgia' || choice === 'collections' || choice === 'artist'}
+                                        <TutorialLink tutorial={choice === 'artist' ? 'artistSpotlight' : choice} {language}/>
+                                    {/if}
                                     <label for="desktop-catalog-digits">{catalogText().label}</label>
                                     <div class="catalog-row">
                                         <span class="catalog-prefix" aria-hidden="true">{catalogPrefixes[choice]}</span>
@@ -766,6 +770,9 @@
                                     {:else}
                                         <button class="browse-primary" type="button" on:click={() => startExperience('program')}>{mobileProgramCopy[language].docuseries} <span aria-hidden="true">→</span></button>
                                     {/if}
+                                    {#if choice === 'nostalgia' || choice === 'collections' || choice === 'artist'}
+                                        <TutorialLink tutorial={choice === 'artist' ? 'artistSpotlight' : choice} {language}/>
+                                    {/if}
                                     <label for="mobile-catalog-digits">{catalogText().label}</label>
                                 <div class="catalog-row">
                                     <span class="catalog-prefix" aria-hidden="true">{catalogPrefixes[choice]}</span>
@@ -800,6 +807,7 @@
                     <div>
                         <h2 id="nostalgia-browser-title">{nostalgiaBrowserCopy[language].title}</h2>
                         <p id="nostalgia-browser-instruction">{nostalgiaBrowserCopy[language].instruction}</p>
+                        <TutorialLink tutorial="nostalgia" {language}/>
                     </div>
                     <button class="browser-close" type="button" bind:this={browserCloseButton} on:click={closeNostalgiaBrowser} aria-label={nostalgiaBrowserCopy[language].close}>×</button>
                 </div>
@@ -841,6 +849,7 @@
                     <div>
                         <h2 id="collections-browser-title">{collectionsBrowserCopy[language].title}</h2>
                         <p id="collections-browser-instruction">{collectionsBrowserCopy[language].instruction}</p>
+                        <TutorialLink tutorial="collections" {language}/>
                     </div>
                     <button class="browser-close" type="button" bind:this={browserCloseButton} on:click={closeCollectionsBrowser} aria-label={collectionsBrowserCopy[language].close}>×</button>
                 </div>
@@ -881,6 +890,7 @@
                     <div>
                         <h2 id="artists-browser-title">{artistsBrowserCopy[language].title}</h2>
                         <p id="artists-browser-instruction">{artistsBrowserCopy[language].instruction}</p>
+                        <TutorialLink tutorial="artistSpotlight" {language}/>
                     </div>
                     <button class="browser-close" type="button" bind:this={browserCloseButton} on:click={closeArtistsBrowser} aria-label={artistsBrowserCopy[language].close}>×</button>
                 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import TutorialLink from '$lib/components/journey/TutorialLink.svelte';
     import NarrationLanguageSelector from '$lib/components/journey/NarrationLanguageSelector.svelte';
     import {onMount, tick} from 'svelte';
     import { getBackendUrl } from '$lib/config';
@@ -206,6 +207,7 @@ async function loadAuthenticatedUser() {
                     <a role="menuitem" href="/about">
                         {text[language].aboutTopSpot40}
                     </a>
+                    <TutorialLink tutorial="playlist" {language} menu/>
                     <button
                             class="menu-action"
                             role="menuitem"
@@ -296,6 +298,7 @@ async function loadAuthenticatedUser() {
                         <a href="/journey-prototype?showLanding=1" data-sveltekit-reload>{text[language].welcomeLanguages}</a>
                         <a href="/welcome">{text[language].discover}</a>
                         <a href="/about">{text[language].aboutTopSpot40}</a>
+                        <TutorialLink tutorial="playlist" {language}/>
                         <button type="button" on:click={openContactModal}>{text[language].contact}</button>
                     </details>
 

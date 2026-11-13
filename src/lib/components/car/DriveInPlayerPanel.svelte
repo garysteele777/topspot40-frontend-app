@@ -1,4 +1,5 @@
 <script lang="ts">
+    import TutorialLink from '$lib/components/journey/TutorialLink.svelte';
     import CarModeNarrationModal from './CarModeNarrationModal.svelte';
     import DriveInJukeboxPanel from '$lib/components/car/DriveInJukeboxPanel.svelte';
     import ReportProblemButton from './ReportProblemButton.svelte';
@@ -440,6 +441,7 @@
     </div>
     {#if !radioAutoOnly}
     <div class="drive-in-report-slot">
+        <TutorialLink tutorial="driveIn" {language}/>
         <ReportProblemButton
                 language={$currentSelection?.language ?? 'en'}
                 onReport={() => onReportProblem?.()}
@@ -859,6 +861,9 @@
 
     .drive-in-report-slot {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
         justify-content: center;
         padding: 10px 0 16px;
     }
