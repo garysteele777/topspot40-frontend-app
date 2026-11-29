@@ -1,31 +1,41 @@
 <script lang="ts">
-	const recordings = import.meta.glob<string>('/src/lib/assets/monty-audio/*.mp3', {
+	import { acknowledgements, opening, series, type Chapter } from './chapters';
+
+	type Transcript = { summary?: string; paragraphs: string[] };
+
+	const recordings: Partial<Record<string, string>> = import.meta.glob<string>('/src/lib/assets/monty-audio/*.mp3', {
 		eager: true,
 		import: 'default',
 		query: '?url'
 	});
+	const transcripts: Partial<Record<string, () => Promise<Transcript>>> = import.meta.glob<Transcript>('/src/lib/assets/monty-text/*.json', {
+		import: 'default'
+	});
 
-	const sermons = [
-		{ file: '01_The_Child_in_the_Midst', title: 'The Child in the Midst' },
-		{ file: '02_The_Consuming_Fire', title: 'The Consuming Fire' },
-		{ file: '03_The_Higher_Faith', title: 'The Higher Faith' },
-		{ file: '04_It_Shall_Not_Be_Forgiven', title: 'It Shall Not Be Forgiven' },
-		{ file: '05_The_New_Name', title: 'The New Name' },
-		{ file: '06_The_Heart_with_the_Treasure', title: 'The Heart with the Treasure' },
-		{ file: '07_The_Temptation_in_the_Wilderness', title: 'The Temptation in the Wilderness' },
-		{ file: '08_The_Eloi', title: 'The Eloi' },
-		{ file: '09_The_Hands_of_the_Father', title: 'The Hands of the Father' }
-	].map(({ file, title }) => ({
-		title,
-		number: file.slice(0, 2),
-		audioUrl: recordings['/src/lib/assets/monty-audio/' + file + '.mp3']
-	}));
+	let player: HTMLAudioElement;
+	let activeChapter = $state<Chapter>();
+	let playbackError = $state(false);
+	const openTranscripts = $state<Partial<Record<string, Promise<Transcript>>>>({});
 
-	let playing: HTMLAudioElement | undefined;
+	function readAlong(file: string, details: HTMLDetailsElement) {
+		if (!details.open || openTranscripts[file]) return;
+		const loadTranscript = transcripts['/src/lib/assets/monty-text/' + file + '.json'];
+		if (loadTranscript) openTranscripts[file] = loadTranscript();
+	}
 
-	function pauseOtherSermon(player: HTMLAudioElement) {
-		if (playing !== player) playing?.pause();
-		playing = player;
+	async function play(chapter: Chapter, url: string) {
+		playbackError = false;
+		if (activeChapter?.file !== chapter.file) {
+			activeChapter = chapter;
+			player.src = url;
+		}
+		try {
+			await player.play();
+		} catch (error) {
+			if (activeChapter?.file === chapter.file && !(error instanceof DOMException && error.name === 'AbortError')) {
+				playbackError = true;
+			}
+		}
 	}
 </script>
 
@@ -34,35 +44,85 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
+{#snippet chapterRow(chapter: Chapter)}
+	{@const audioUrl = recordings['/src/lib/assets/monty-audio/' + chapter.file + '.mp3']}
+	{@const canRead = '/src/lib/assets/monty-text/' + chapter.file + '.json' in transcripts}
+	{@const transcriptPromise = openTranscripts[chapter.file]}
+	<li class="chapter">
+		<h3>
+			{#if chapter.number}<span class="number">{chapter.number}</span>{/if}
+			{chapter.title}
+		</h3>
+		<div class="actions">
+			{#if audioUrl}
+				<button type="button" aria-label={'Play ' + chapter.title} onclick={() => play(chapter, audioUrl)}>
+					Play
+				</button>
+			{:else}
+				<span class="status">Audio unavailable</span>
+			{/if}
+		</div>
+		{#if canRead}
+			<details class="read-along" ontoggle={(event) => readAlong(chapter.file, event.currentTarget)}>
+				<summary>Read along<span class="sr-only"> with {chapter.title}</span></summary>
+				{#if transcriptPromise}
+					{#await transcriptPromise}
+						<p role="status">Loading text…</p>
+					{:then transcript}
+						<div class="transcript">
+							{#if transcript.summary}
+								<h4>Summary</h4>
+								<p>{transcript.summary}</p>
+								<h4>Sermon</h4>
+							{/if}
+							{#each transcript.paragraphs as paragraph}
+								<p>{paragraph}</p>
+							{/each}
+						</div>
+					{:catch}
+						<p role="status">The text couldn’t load. Refresh the page to try again.</p>
+					{/await}
+				{/if}
+			</details>
+		{/if}
+	</li>
+{/snippet}
+
 <main class="book">
 	<header>
 		<p class="format">Audiobook</p>
 		<h1>George MacDonald’s<br class="title-break" /> Unspoken Sermons for Dummies</h1>
 	</header>
 
-	<section aria-labelledby="series-title">
-		<h2 id="series-title">Series One</h2>
-		<ol class="sermons">
-			{#each sermons as sermon (sermon.number)}
-				<li>
-					<span class="number" aria-hidden="true">{sermon.number}</span>
-					<div class="track">
-						<h3>{sermon.title}</h3>
-						{#if sermon.audioUrl}
-							<audio
-								aria-label={sermon.title}
-								controls
-								preload="none"
-								src={sermon.audioUrl}
-								onplay={(event) => pauseOtherSermon(event.currentTarget)}
-							></audio>
-						{:else}
-							<p>Audio unavailable</p>
-						{/if}
-					</div>
-				</li>
+	<section class="player" aria-label="Audiobook player" hidden={!activeChapter}>
+		<p aria-live="polite">{activeChapter?.title}</p>
+		<audio bind:this={player} controls preload="none" aria-label={activeChapter?.title ?? 'Audiobook'}></audio>
+		{#if playbackError}
+			<p class="status" role="status">Couldn’t start the audio. Try pressing Play again.</p>
+		{/if}
+	</section>
+
+	<section class="catalog" aria-label="Audiobook chapters">
+		<ul class="chapters" aria-label="Opening chapters">
+			{#each opening as chapter (chapter.file)}
+				{@render chapterRow(chapter)}
 			{/each}
-		</ol>
+		</ul>
+
+		{#each series as group, index (group.title)}
+			<details class="series" name="monty-series" open={index === 0}>
+				<summary>{group.title}</summary>
+				<ol class="chapters" aria-label={group.title}>
+					{#each group.chapters as chapter (chapter.file)}
+						{@render chapterRow(chapter)}
+					{/each}
+				</ol>
+			</details>
+		{/each}
+
+		<ul class="chapters closing" aria-label="Closing chapter">
+			{@render chapterRow(acknowledgements)}
+		</ul>
 	</section>
 </main>
 
@@ -70,20 +130,21 @@
 	.book {
 		box-sizing: border-box;
 		min-height: 100vh;
-		padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 5vw, 3rem);
+		padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 5vw, 3rem);
 		background: #f7f2e8;
 		color: #27251e;
 		font-family: system-ui, sans-serif;
 	}
 
 	header,
-	section {
+	.catalog,
+	.player {
 		max-width: 48rem;
 		margin-inline: auto;
 	}
 
 	header {
-		padding-block-end: clamp(1.5rem, 4vw, 3rem);
+		padding-block-end: clamp(1.25rem, 4vw, 2.25rem);
 		border-bottom: 2px solid #405747;
 	}
 
@@ -94,63 +155,161 @@
 	}
 
 	h1,
-	h2,
-	h3 {
+	h3,
+	.series > summary {
 		font-family: Georgia, 'Times New Roman', serif;
 	}
 
 	h1 {
 		margin: 0;
-		font-size: clamp(2.25rem, 6.2vw, 4.5rem);
+		font-size: clamp(2.25rem, 5.6vw, 4rem);
 		font-weight: 500;
-		line-height: 1.06;
+		line-height: 1.08;
 		letter-spacing: -0.025em;
 	}
 
-	h2 {
-		margin-block: 1.75rem 0.65rem;
-		font-size: 1.75rem;
-		font-weight: 500;
+	.player {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		box-sizing: border-box;
+		padding: 0.75rem 1rem;
+		background: #e9eee5;
+		border: 1px solid #a3b3a4;
+		border-radius: 0.5rem;
 	}
 
-	.sermons {
+	.player p {
+		margin: 0 0 0.3rem;
+		font-weight: 650;
+	}
+
+	.player audio {
+		display: block;
+		width: min(100%, 31rem);
+	}
+
+	.player .status {
+		margin-top: 0.3rem;
+	}
+
+	.catalog {
+		padding-top: 0.75rem;
+	}
+
+	.chapters {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	li {
-		display: grid;
-		grid-template-columns: 2rem minmax(0, 1fr);
-		gap: 0.6rem;
-		padding: 1rem 0.35rem;
+	.chapter {
+		padding: 0.85rem 0.25rem;
 		border-bottom: 1px solid #d5cdbd;
-	}
-
-	.number,
-	.track p {
-		color: #545343;
-	}
-
-	.number {
-		padding-block-start: 0.2rem;
-		font-variant-numeric: tabular-nums;
 	}
 
 	h3 {
 		margin: 0;
-		font-size: 1.3rem;
-		line-height: 1.25;
+		font-size: 1.25rem;
+		line-height: 1.3;
 	}
 
-	.track p {
-		margin: 0.35rem 0 0;
+	.number {
+		display: inline-block;
+		min-width: 2rem;
+		color: #545343;
+		font: 0.9rem system-ui, sans-serif;
+		font-variant-numeric: tabular-nums;
 	}
 
-	audio {
-		display: block;
-		width: min(100%, 29rem);
-		margin-top: 0.5rem;
+	.actions,
+	.read-along {
+		margin-top: 0.45rem;
+	}
+
+	.actions button {
+		padding: 0.45rem 1rem;
+		border: 1px solid #405747;
+		border-radius: 0.35rem;
+		background: #405747;
+		color: #fff;
+		font: inherit;
+		font-weight: 650;
+		cursor: pointer;
+	}
+
+	.actions button:hover {
+		background: #2c4134;
+	}
+
+	.status {
+		color: #545343;
+	}
+
+	.series {
+		margin: 0.8rem 0;
+		border: 1px solid #bfb5a4;
+		border-radius: 0.4rem;
+	}
+
+	summary {
+		cursor: pointer;
+	}
+
+	.series > summary {
+		padding: 0.85rem 1rem;
+		font-size: 1.35rem;
+		font-weight: 600;
+	}
+
+	.series .chapters {
+		padding-inline: 1rem;
+	}
+
+	.series .chapter:last-child {
+		border-bottom: 0;
+	}
+
+	.read-along > summary {
+		width: fit-content;
+		padding: 0.3rem 0;
+		color: #344938;
+		font-weight: 650;
+	}
+
+	.transcript {
+		max-width: 66ch;
+		margin-top: 0.55rem;
+		padding: 0.2rem clamp(0.75rem, 3vw, 1.2rem);
+		border-inline-start: 2px solid #9eac9d;
+		font-family: Georgia, 'Times New Roman', serif;
+		font-size: clamp(1.05rem, 3vw, 1.2rem);
+		line-height: 1.7;
+	}
+
+	.transcript h4 {
+		margin: 0.75rem 0 0;
+	}
+
+	.transcript p {
+		margin: 0.65rem 0;
+	}
+
+	.closing {
+		margin-top: 0.85rem;
+	}
+
+	:focus-visible {
+		outline: 2px solid #344938;
+		outline-offset: 3px;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 
 	@media (max-width: 30rem) {
