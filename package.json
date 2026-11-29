@@ -8,6 +8,7 @@
     "dev:local": "cross-env VITE_API_BASE_URL=http://127.0.0.1:8000 VITE_PLAYBACK_POLL_MS=250 vite dev",
     "dev:render": "cross-env VITE_API_BASE_URL=https://api.topspot40.com VITE_PLAYBACK_POLL_MS=500 vite dev",
     "build": "vite build",
+    "build:monty": "node --import tsx scripts/build-monty.ts",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "test": "node --import tsx --test",
