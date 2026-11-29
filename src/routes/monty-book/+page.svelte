@@ -93,6 +93,24 @@
 		<p class="format">Audiobook</p>
 		<h1>George MacDonald’s<br class="title-break" /> Unspoken Sermons for Dummies</h1>
 		<p class="byline">By Monty Lahr</p>
+		<details class="about">
+			<summary>About George MacDonald</summary>
+			<p>
+				George MacDonald (1824–1905) was a Scottish minister, poet, and novelist from Huntly.
+				He wrote fairy tales such as <cite>At the Back of the North Wind</cite> and adult
+				fantasies such as <cite>Phantastes</cite>. His fiction influenced writers including
+				C. S. Lewis.
+			</p>
+			<p>
+				In <cite>Unspoken Sermons</cite>, MacDonald explores what it means to trust God
+				as a loving Father and put Jesus’ teachings into practice. Monty Lahr’s audiobook
+				presents shortened versions of all 36 sermons, with summaries and commentary.
+			</p>
+			<ul>
+				<li><a href="https://georgemacdonald.org/books/unspoken-sermons/index.html">Read the original Unspoken Sermons</a> at George MacDonald Books</li>
+				<li><a href="https://www.wheaton.edu/academics/academic-centers/wadecenter/authors/george-macdonald/macdonald-resources">Explore biographies and archives</a> at Wheaton College’s Wade Center</li>
+			</ul>
+		</details>
 	</header>
 
 	<section class="player" aria-label="Audiobook player" hidden={!activeChapter}>
@@ -172,6 +190,31 @@
 	.byline {
 		margin: 0.85rem 0 0;
 		font-size: 1.15rem;
+	}
+
+	.about {
+		margin-top: 1rem;
+		max-width: 65ch;
+		line-height: 1.6;
+	}
+
+	.about > summary {
+		color: #344938;
+		font-weight: 650;
+	}
+
+	.about p,
+	.about ul {
+		margin: 0.65rem 0 0;
+	}
+
+	.about ul {
+		padding-inline-start: 1.25rem;
+	}
+
+	.about a {
+		color: #344938;
+		text-underline-offset: 0.2em;
 	}
 
 	.player {
