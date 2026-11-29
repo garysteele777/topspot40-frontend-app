@@ -92,6 +92,7 @@
 	<header>
 		<p class="format">Audiobook</p>
 		<h1>George MacDonald’s<br class="title-break" /> Unspoken Sermons for Dummies</h1>
+		<p class="byline">By Monty Lahr</p>
 	</header>
 
 	<section class="player" aria-label="Audiobook player" hidden={!activeChapter}>
@@ -166,6 +167,11 @@
 		font-weight: 500;
 		line-height: 1.08;
 		letter-spacing: -0.025em;
+	}
+
+	.byline {
+		margin: 0.85rem 0 0;
+		font-size: 1.15rem;
 	}
 
 	.player {
