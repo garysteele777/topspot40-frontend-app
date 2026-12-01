@@ -38,14 +38,14 @@ test('discovery guide keeps approved access wording and Spotify playback boundar
     const page = await source('../src/routes/discovery-guide/+page.svelte');
 
     for (const wording of [
-        'free through December 31, 2026',
+        'free until July 1, 2027',
         'No TopSpot40 account or credit card is required',
         'separate Spotify account is required only for song playback',
         'Spotify Free or Premium may be used',
-        'gratuito hasta el 31 de diciembre de 2026',
+        'gratuito hasta el 1 de julio de 2027',
         'cuenta independiente de Spotify para reproducir canciones',
         'Spotify Free o Premium',
-        'gratuito até 31 de dezembro de 2026',
+        'gratuito até 1º de julho de 2027',
         'conta separada do Spotify é necessária apenas para reproduzir músicas',
         'Spotify Free ou Premium'
     ]) {

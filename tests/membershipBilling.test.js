@@ -109,7 +109,7 @@ test('free and complimentary access suppress payment controls and show the corre
     const modal = await read('../src/lib/components/profile-components/MarketingPreferenceModal.svelte');
 
     assert.match(page, /accessState === 'free_2026'/);
-    assert.match(page, /No payment information is required during 2026/);
+    assert.match(page, /No payment information is required during the free period/);
     assert.match(page, /accessState === 'complimentary'/);
     assert.match(page, /Complimentary Membership/);
     assert.match(page, /status\.access_expires_at/);
