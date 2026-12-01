@@ -36,7 +36,7 @@
         en: {
             title: 'You know the songs. Discover their stories.',
             subtitle: 'TopSpot40 adds narrated song introductions, artist biographies, and music history to your Spotify listening.',
-            trialOffer: 'Free through December 31, 2026 · No credit card required',
+            trialOffer: 'Free until July 1, 2027 · No credit card required',
             instruction: 'Choose your language—all introductions, artist stories, and music history are narrated in English, Spanish, or Portuguese.',
             continue: 'Continue',
             home: 'Home',
@@ -47,7 +47,7 @@
         es: {
             title: 'Conoces las canciones. Descubre sus historias.',
             subtitle: 'TopSpot40 añade introducciones narradas, biografías de artistas e historia musical a lo que escuchas en Spotify.',
-            trialOffer: 'Gratis hasta el 31 de diciembre de 2026 · No se requiere tarjeta de crédito',
+            trialOffer: 'Gratis hasta el 1 de julio de 2027 · No se requiere tarjeta de crédito',
             instruction: 'Elige tu idioma: todas las introducciones, historias de artistas e historia musical se narran en inglés, español o portugués.',
             continue: 'Continuar',
             home: 'Inicio',
@@ -58,7 +58,7 @@
         ptbr: {
             title: 'Você conhece as músicas. Descubra suas histórias.',
             subtitle: 'O TopSpot40 acrescenta introduções narradas, biografias de artistas e história da música ao que você ouve no Spotify.',
-            trialOffer: 'Grátis até 31 de dezembro de 2026 · Não é necessário cartão de crédito',
+            trialOffer: 'Grátis até 1º de julho de 2027 · Não é necessário cartão de crédito',
             instruction: 'Escolha seu idioma: todas as introduções, histórias de artistas e história da música são narradas em inglês, espanhol ou português.',
             continue: 'Continuar',
             home: 'Início',
@@ -77,7 +77,7 @@
         const landingOfferCopy = {
         en: {
             title: 'Explore first. Join when ready.',
-            free: 'Free through December 31, 2026',
+            free: 'Free until July 1, 2027',
             card: 'Choose a language to explore. Signup is optional. No credit card required.',
             qualify: 'Optional: create your free account by December 31, 2026 to qualify for early-member pricing.',
             price: '$49.99/year or $4.99/month',
@@ -86,7 +86,7 @@
         },
         es: {
             title: 'Explora primero. Únete cuando quieras.',
-            free: 'Gratis hasta el 31 de diciembre de 2026',
+            free: 'Gratis hasta el 1 de julio de 2027',
             card: 'Elige un idioma para explorar. Registrarte es opcional. No se requiere tarjeta de crédito.',
             qualify: 'Opcional: crea tu cuenta gratuita antes de finalizar el 31 de diciembre de 2026 para acceder al precio de miembro inicial.',
             price: '$49.99/año o $4.99/mes',
@@ -95,7 +95,7 @@
         },
         ptbr: {
             title: 'Explore primeiro. Cadastre-se quando quiser.',
-            free: 'Grátis até 31 de dezembro de 2026',
+            free: 'Grátis até 1º de julho de 2027',
             card: 'Escolha um idioma para explorar. O cadastro é opcional. Não é necessário cartão de crédito.',
             qualify: 'Opcional: crie sua conta gratuita até 31 de dezembro de 2026 para ter direito ao preço de membro inicial.',
             price: '$49.99/ano ou $4.99/mês',

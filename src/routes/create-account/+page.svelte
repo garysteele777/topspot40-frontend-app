@@ -16,7 +16,7 @@
 	const copy = {
 		en: {
 			freeTitle: 'Your promotional access is active',
-			freeBody: 'No payment information is required during 2026.',
+			freeBody: 'No payment information is required during the free period.',
 			complimentaryTitle: 'Complimentary Membership',
 			complimentaryBody: 'Your membership is complimentary. No payment is required.',
 			expires: 'Your complimentary access ends',
@@ -39,7 +39,7 @@
 		},
 		es: {
 			freeTitle: 'Tu acceso promocional está activo',
-			freeBody: 'No se requiere información de pago durante 2026.',
+			freeBody: 'No se requiere información de pago durante el período gratuito.',
 			complimentaryTitle: 'Membresía de cortesía',
 			complimentaryBody: 'Tu membresía es de cortesía. No se requiere pago.',
 			expires: 'Tu acceso de cortesía termina',
@@ -62,7 +62,7 @@
 		},
 		ptbr: {
 			freeTitle: 'Seu acesso promocional está ativo',
-			freeBody: 'Nenhuma informação de pagamento é necessária durante 2026.',
+			freeBody: 'Não é necessário informar dados de pagamento durante o período gratuito.',
 			complimentaryTitle: 'Assinatura de cortesia',
 			complimentaryBody: 'Sua assinatura é de cortesia. Nenhum pagamento é necessário.',
 			expires: 'Seu acesso de cortesia termina em',
