@@ -34,7 +34,7 @@ test('welcome adds the approved early-member offer and discovery guide in every 
     const englishCopy = welcomePage.match(/en:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*es:/)?.[1] ?? '';
     assert.doesNotMatch(englishCopy, /Indiana farm/);
     assert.match(englishCopy, /earlyMemberTitle: 'Join early and save'/);
-    assert.match(englishCopy, /Create your free account by December 31, 2026, and you will qualify for early-member pricing when subscriptions begin\./);
+    assert.match(englishCopy, /To qualify for early-member pricing after the free period, create your account by December 31, 2026\. Free access continues until July 1, 2027\./);
     assert.match(englishCopy, /Early-member pricing remains available while your subscription remains continuously active\./);
     assert.match(englishCopy, /earlyAnnual: '\$49\.99\/year — best value'/);
     assert.match(englishCopy, /earlyMonthly: '\$4\.99\/month'/);
@@ -46,7 +46,7 @@ test('welcome adds the approved early-member offer and discovery guide in every 
     const spanishCopy = welcomePage.match(/es:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*ptbr:/)?.[1] ?? '';
     assert.match(spanishCopy, /earlyMemberTitle: 'Únete ahora y ahorra'/);
     assert.match(welcomePage, /OFERTA PARA MIEMBROS FUNDADORES/);
-    assert.match(spanishCopy, /Crea tu cuenta gratuita antes del 31 de diciembre de 2026 y obtendrás el precio especial para miembros fundadores cuando comiencen las suscripciones\./);
+    assert.match(spanishCopy, /Para acceder al precio especial de miembros fundadores después del período gratuito, crea tu cuenta a más tardar el 31 de diciembre de 2026\. El acceso gratuito continúa hasta el 1 de julio de 2027\./);
     assert.match(spanishCopy, /El precio especial para miembros fundadores se mantendrá mientras tu suscripción permanezca activa\./);
     assert.match(spanishCopy, /earlyAnnual: '\$49\.99 al año — la mejor opción'/);
     assert.match(spanishCopy, /earlyMonthly: '\$4\.99 al mes'/);
@@ -59,7 +59,7 @@ test('welcome adds the approved early-member offer and discovery guide in every 
     assert.doesNotMatch(spanishCopy, /created:|guide:|story:/);
     const portugueseCopy = welcomePage.match(/ptbr:\s*\{([\s\S]*?)\r?\n\s*\}\r?\n\s*\}/)?.[1] ?? '';
     assert.match(portugueseCopy, /earlyMemberTitle: 'Entre agora e economize'/);
-    assert.match(portugueseCopy, /Crie sua conta gratuita até 31 de dezembro de 2026 e garanta o preço especial para membros fundadores quando as assinaturas começarem\./);
+    assert.match(portugueseCopy, /Para ter direito ao preço especial de membro fundador após o período gratuito, crie sua conta até 31 de dezembro de 2026\. O acesso gratuito continua até 1º de julho de 2027\./);
     assert.match(portugueseCopy, /O preço especial para membros fundadores será mantido enquanto sua assinatura permanecer ativa\./);
     assert.match(portugueseCopy, /earlyAnnual: 'US\$ 49,99 por ano — melhor opção'/);
     assert.match(portugueseCopy, /earlyMonthly: 'US\$ 4,99 por mês'/);

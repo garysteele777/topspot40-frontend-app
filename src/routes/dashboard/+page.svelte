@@ -1,5 +1,8 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
+    import { onMount } from 'svelte';
+    import { readLanguagePreference } from '$lib/languagePreferences';
+    import type { Language } from '$lib/types/playback';
     import { SlidersHorizontal } from 'lucide-svelte';
 
     type DashboardData = {
@@ -9,6 +12,34 @@
     };
 
     export let data: DashboardData;
+
+    let language: Language = 'en';
+    const copy = {
+        en: {
+            welcome: 'Welcome',
+            welcomeTo: 'Welcome to TopSpot40',
+            tagline: 'Your music. Your memories. Your station.',
+            choose: 'Choose Your Experience',
+            experiences: 'Choose from Nostalgia Programs, Collections, Artist Spotlights, and Music Docuseries.'
+        },
+        es: {
+            welcome: 'Te damos la bienvenida',
+            welcomeTo: 'Te damos la bienvenida a TopSpot40',
+            tagline: 'Tu música. Tus recuerdos. Tu estación.',
+            choose: 'Elige tu experiencia',
+            experiences: 'Elige entre Programas de Nostalgia, Colecciones, Artistas Destacados y Docuseries Musicales.'
+        },
+        ptbr: {
+            welcome: 'Boas-vindas',
+            welcomeTo: 'Boas-vindas ao TopSpot40',
+            tagline: 'Sua música. Suas memórias. Sua estação.',
+            choose: 'Escolha sua experiência',
+            experiences: 'Escolha entre Programas de Nostalgia, Coleções, Destaques de Artistas e Docusséries Musicais.'
+        }
+    } as const;
+
+    onMount(() => { language = readLanguagePreference(); });
+    $: text = copy[language];
 
     $: displayName = data?.user?.display_name?.trim();
     $: firstName = displayName?.split(/\s+/)[0];
@@ -24,13 +55,11 @@
             <p class="eyebrow">TopSpot40</p>
 
             <h1>
-                {firstName
-                    ? `Welcome back, ${firstName}`
-                    : 'Welcome back to TopSpot40'}
+                {firstName ? `${text.welcome}, ${firstName}` : text.welcomeTo}
             </h1>
 
             <p class="tagline">
-                Your music. Your memories. Your station.
+                {text.tagline}
             </p>
 
             <button
@@ -38,12 +67,11 @@
                 on:click={chooseExperience}
             >
                 <SlidersHorizontal size={21} strokeWidth={1.8} />
-                Choose Your Experience
+                {text.choose}
             </button>
 
             <p class="supporting-copy">
-                Choose from Nostalgia Programs, Collections, Artist Spotlights,
-                and Music Docuseries.
+                {text.experiences}
             </p>
         </section>
     </main>

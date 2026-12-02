@@ -2,6 +2,7 @@
     import {
         musicDocuseriesCollectionArtwork,
         musicDocuseriesCollectionDescription,
+        musicDocuseriesCollectionName,
         musicDocuseriesCollectionPresentation
     } from '$lib/config/musicDocuseriesJourney';
     import type {MusicDocuseriesCollection} from '$lib/musicDocuseries/types';
@@ -17,7 +18,7 @@
     export let onSelect: () => void;
 
     $: presentation = musicDocuseriesCollectionPresentation(collection.slug);
-    $: description = musicDocuseriesCollectionDescription(collection);
+    $: description = musicDocuseriesCollectionDescription(collection, language);
     $: artwork = musicDocuseriesCollectionArtwork(collection.slug);
     $: complete = docuseriesProgress($docuseriesCatalogStore[collection.slug] ?? [], $docuseriesHistoryStore).complete;
 </script>
@@ -28,7 +29,7 @@
 <span class="icon" aria-hidden="true">
     <img src={artwork} alt=""/>
 </span>
-    <span class="copy"><strong>{collection.name}</strong><small>{complete ? `✓ ${docuseriesText[language].complete}` : description}</small></span>
+    <span class="copy"><strong>{musicDocuseriesCollectionName(collection, language)}</strong><small>{complete ? `✓ ${docuseriesText[language].complete}` : description}</small></span>
 </button>
 
 <style>

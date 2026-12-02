@@ -24,6 +24,10 @@
     import posthog from 'posthog-js';
     import {captureProgramSelected} from '$lib/analytics/posthog';
 
+    import {docuseriesCatalogText} from '$lib/musicDocuseries/collectionCopy';
+    import {docuseriesStoryTitle} from '$lib/musicDocuseries/storyTitles';
+    import {musicDocuseriesCollectionName} from '$lib/config/musicDocuseriesJourney';
+
     let language: Language = 'en';
     let collection: MusicDocuseriesCollection | null = null;
     let story: MusicDocuseriesStory | null = null;
@@ -94,8 +98,10 @@
         }
     });
 
-    $: title = story?.title ?? collection?.name ?? 'Music Docuseries';
-    $: presentation = musicDocuseriesCollectionPresentation(collection?.slug ?? '');
+    $: title = story
+        ? docuseriesStoryTitle(story.slug, story.title, language)
+        : collection ? musicDocuseriesCollectionName(collection, language) : docuseriesCatalogText[language].label;
+    $: presentation = musicDocuseriesCollectionPresentation(collection?.slug ?? '', language);
     $: artwork = !imageFailed && story?.artwork_url ? story.artwork_url : MUSIC_DOCUSERIES_FALLBACK_ARTWORK;
     $: targetLength = formatTargetLength(story?.target_length);
     $: catalogCode = docuseriesCodeForSlug(story?.slug);
@@ -149,9 +155,9 @@
                 <span class="play-mark" aria-hidden="true">▶</span>
             </div>
             <div class="preview-copy">
-                <span class="eyebrow">{text[language].story}{catalogCode ? ` • ${catalogCode}` : ''}<span aria-hidden="true"> • </span>{collection.name}</span>
-                <h2>{story.title}</h2>
-                {#if targetLength}<strong>{targetLength}</strong>{/if}
+                <span class="eyebrow">{text[language].story}{catalogCode ? ` • ${catalogCode}` : ''}<span aria-hidden="true"> • </span>{musicDocuseriesCollectionName(collection, language)}</span>
+                <h2>{title}</h2>
+                {#if targetLength}<strong>{targetLength === 'Feature' ? docuseriesCatalogText[language].feature : targetLength}</strong>{/if}
                 {#if story.short_description}<p>{story.short_description}</p>{/if}
                 <button type="button" class="start" on:click={startStory}><span aria-hidden="true">▶</span>{text[language].start}</button>
             </div>

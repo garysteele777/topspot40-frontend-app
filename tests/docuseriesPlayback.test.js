@@ -80,3 +80,16 @@ test('each of the 14 groups has an introduction in all three languages', () => {
         for (const script of Object.values(versions)) assert.ok(script.length > 100);
     }
 });
+
+test('Spanish and Brazilian Portuguese titles cover the approved Docuseries catalog', async () => {
+    const {docuseriesStoryTitle} = await import('../src/lib/musicDocuseries/storyTitles.ts');
+    const catalog = JSON.parse(readFileSync(new URL('../src/lib/musicDocuseries/approvedProgramCodes.json', import.meta.url), 'utf8'));
+
+    for (const slug of Object.keys(catalog)) {
+        assert.notEqual(docuseriesStoryTitle(slug, 'fallback', 'es'), 'fallback', slug);
+        assert.notEqual(docuseriesStoryTitle(slug, 'fallback', 'ptbr'), 'fallback', slug);
+    }
+    assert.equal(docuseriesStoryTitle('fabulous_fifties', 'The Fabulous Fifties', 'ptbr'), 'Os fabulosos anos 50');
+    assert.equal(docuseriesStoryTitle('fabulous_fifties', 'The Fabulous Fifties', 'en'), 'The Fabulous Fifties');
+    assert.equal(docuseriesStoryTitle('future_story', 'A future story', 'es'), 'A future story');
+});

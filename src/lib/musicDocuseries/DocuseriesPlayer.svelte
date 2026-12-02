@@ -13,6 +13,10 @@
     import type {Language} from '$lib/types/playback';
     import {get} from 'svelte/store';
 
+    import {docuseriesCatalogText} from '$lib/musicDocuseries/collectionCopy';
+    import {docuseriesStoryTitle} from '$lib/musicDocuseries/storyTitles';
+    import {musicDocuseriesCollectionName} from '$lib/config/musicDocuseriesJourney';
+
     export let search: string;
     type Recording = {ok: boolean; title?: string; slug?: string; story_text?: string; duration_seconds?: number;
         tts_bucket?: string; tts_key?: string; artwork_url?: string; bed_bucket?: string; bed_key?: string;
@@ -48,7 +52,8 @@
     $: text = docuseriesText[language];
     $: currentSlug = queue[index]?.slug ?? '';
     $: complete = Boolean($docuseriesHistoryStore[currentSlug]);
-    $: title = introduction ? text.introduction : story?.title ?? queue[index]?.title ?? groupName;
+    $: title = introduction ? text.introduction : docuseriesStoryTitle(currentSlug, story?.title ?? queue[index]?.title ?? groupName, language);
+    $: nextStory = queue[introduction ? index : index + 1];
     $: code = introduction ? null : docuseriesCodeForSlug(currentSlug);
     $: progress = duration > 0 ? Math.min(100, currentTime / duration * 100) : 0;
 
@@ -221,7 +226,7 @@
     function setMediaMetadata() {
         if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
         const artwork = introduction ? musicDocuseriesCollectionArtwork(collection) : story?.artwork_url;
-        navigator.mediaSession.metadata = new MediaMetadata({title: introduction ? text.introduction : story?.title ?? '',
+        navigator.mediaSession.metadata = new MediaMetadata({title: introduction ? text.introduction : docuseriesStoryTitle(queue[index]?.slug ?? '', story?.title ?? '', language),
             artist: 'TopSpot40', album: groupName, artwork: artwork ? [{src: artwork}] : []});
     }
 
@@ -254,7 +259,8 @@
                 if (mode && collection) {
                     const [collections, stories] = await Promise.all([loadMusicDocuseriesCollections(), loadMusicDocuseriesStories(collection)]);
                     if (disposed) return;
-                    groupName = collections.find(item => item.slug === collection)?.name ?? collection;
+                    const catalogCollection = collections.find(item => item.slug === collection);
+                    groupName = catalogCollection ? musicDocuseriesCollectionName(catalogCollection, language) : collection;
                     queue = buildDocuseriesQueue(stories, mode, get(docuseriesHistoryStore));
                     introPending = mode === 'all';
                     groupCuePending = true;
@@ -293,7 +299,7 @@
 <div class="doc-player">
     <button class="secondary" on:click={() => { stop(); void goto(returnTo); }}>← {text.back}</button>
     <section class="player-card">
-        <p class="label">Music Docuseries{code ? ` · ${code}` : ''}</p>
+        <p class="label">{docuseriesCatalogText[language].label}{code ? ` · ${code}` : ''}</p>
         {#if mode}<p>{groupName} · {mode === 'all' ? text.playAll : text.playUnheard}</p>{/if}
         {#if loading}<p aria-live="polite">{text.loading}</p>{/if}
         {#if introduction || story?.artwork_url}
@@ -313,8 +319,8 @@
                 {#if mode && !finished && (introduction || index + 1 < queue.length)}<button class="secondary" disabled={loading} on:click={next}>{text.next} →</button>{/if}
             {/if}
         </div>
-        {#if mode && !finished && (introduction || queue[index + 1])}
-            <p class="up-next">{text.upNext}: {introduction ? queue[index]?.title : queue[index + 1]?.title}</p>
+        {#if mode && !finished && nextStory}
+            <p class="up-next">{text.upNext}: {docuseriesStoryTitle(nextStory.slug, nextStory.title, language)}</p>
         {/if}
         {#if !introduction && story?.story_text}
             <button class="secondary text-button" on:click={() => showText = !showText}>{showText ? text.hideText : text.showText}</button>

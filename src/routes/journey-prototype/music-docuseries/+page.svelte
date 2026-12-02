@@ -13,6 +13,9 @@
     import {readLanguagePreference} from '$lib/languagePreferences';
     import {docuseriesHistoryStore, refreshDocuseriesHistory} from '$lib/musicDocuseries/history';
 
+    import {docuseriesStoryTitle} from '$lib/musicDocuseries/storyTitles';
+    import {musicDocuseriesCollectionName} from '$lib/config/musicDocuseriesJourney';
+
     let language: Language = 'en';
     let collections: MusicDocuseriesCollection[] = [];
     let selectedCollection: MusicDocuseriesCollection | null = null;
@@ -53,7 +56,7 @@
             groups[collection.slug] = result.value;
             for (const story of result.value) {
                 const code = docuseriesCodeForSlug(story.slug);
-                if (code) items.push({code, name: story.title, collection, story});
+                if (code) items.push({code, name: docuseriesStoryTitle(story.slug, story.title, language), collection, story});
             }
         }
         storiesByGroup = groups;
@@ -321,14 +324,14 @@
             </section>
             <div class="desktop-preview">
                 {#if surprisePick}
-                    <section class="surprise-stories" aria-label={surprisePick.collection.name}>
-                        <h2>{surprisePick.collection.name}</h2>
+                    <section class="surprise-stories" aria-label={musicDocuseriesCollectionName(surprisePick.collection, language)}>
+                        <h2>{musicDocuseriesCollectionName(surprisePick.collection, language)}</h2>
                         <div class="story-choices">
                             {#each storiesByGroup[surprisePick.collection.slug] ?? [] as story (`${story.id}:${story.slug}`)}
                                 <div use:scrollHighlight={story.slug === surprisePick.story.slug}>
                                     <button type="button" class:highlighted={story.slug === surprisePick.story.slug}
                                         disabled={surpriseSpinning} on:click={() => openSurpriseStory(docuseriesCodeForSlug(story.slug) ?? '')}>
-                                        <span>{story.title}</span><small>{docuseriesCodeForSlug(story.slug) ?? ''}</small>
+                                        <span>{docuseriesStoryTitle(story.slug, story.title, language)}</span><small>{docuseriesCodeForSlug(story.slug) ?? ''}</small>
                                     </button>
                                 </div>
                             {/each}

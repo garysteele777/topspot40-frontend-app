@@ -20,6 +20,9 @@
     import {docuseriesHistoryStore, refreshDocuseriesHistory, docuseriesProgress} from '$lib/musicDocuseries/history';
     import {buildDocuseriesGroupUrl, docuseriesText} from '$lib/musicDocuseries/groupPlayback';
 
+    import {docuseriesCatalogText} from '$lib/musicDocuseries/collectionCopy';
+    import {musicDocuseriesCollectionName} from '$lib/config/musicDocuseriesJourney';
+
     let language: Language = 'en';
     let collection: MusicDocuseriesCollection | null = null;
     let stories: MusicDocuseriesStory[] = [];
@@ -64,8 +67,8 @@
         }
     });
 
-    $: title = collection?.name ?? 'Music Docuseries';
-    $: presentation = musicDocuseriesCollectionPresentation(collection?.slug ?? '');
+    $: title = collection ? musicDocuseriesCollectionName(collection, language) : docuseriesCatalogText[language].label;
+    $: presentation = musicDocuseriesCollectionPresentation(collection?.slug ?? '', language);
     $: progress = docuseriesProgress(stories, $docuseriesHistoryStore);
 </script>
 
@@ -104,8 +107,8 @@
         <div class="state invalid" role="alert"><h2>{text[language].invalid}</h2><a href="/journey-prototype/music-docuseries">← {text[language].back}</a></div>
     {:else}
         <header class="collection-summary">
-            <div><span class="eyebrow">{presentation.kicker}</span>{#if collection.description}<p>{collection.description}</p>{/if}</div>
-            {#if !storiesLoading && !storiesError}<strong>{stories.length} {stories.length === 1 ? 'story' : 'stories'}</strong>{/if}
+            <div><span class="eyebrow">{presentation.kicker}</span><p>{musicDocuseriesCollectionDescription(collection, language)}</p></div>
+            {#if !storiesLoading && !storiesError}<strong>{docuseriesCatalogText[language].stories(stories.length)}</strong>{/if}
         </header>
 
         {#if storiesLoading}

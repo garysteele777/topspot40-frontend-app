@@ -9,6 +9,9 @@
     import {docuseriesText} from '$lib/musicDocuseries/groupPlayback';
     import type {Language} from '$lib/types/playback';
 
+    import {docuseriesCatalogText} from '$lib/musicDocuseries/collectionCopy';
+    import {docuseriesStoryTitle} from '$lib/musicDocuseries/storyTitles';
+
     export let story: MusicDocuseriesStory;
     export let collectionSlug: string;
     export let episodeNumber: number;
@@ -31,8 +34,8 @@
         <span class="episode">{episodeNumber}</span>
     </span>
     <span class="copy">
-        <small>Story {episodeNumber}{catalogCode ? ` • ${catalogCode}` : ''}{targetLength ? ` • ${targetLength}` : ''}</small>
-        <strong>{story.title}</strong>
+        <small>{docuseriesCatalogText[language].story} {episodeNumber}{catalogCode ? ` • ${catalogCode}` : ''}{targetLength ? ` • ${targetLength === 'Feature' ? docuseriesCatalogText[language].feature : targetLength}` : ''}</small>
+        <strong>{docuseriesStoryTitle(story.slug, story.title, language)}</strong>
         {#if $docuseriesHistoryStore[story.slug]}<span class="complete">✓ {docuseriesText[language].complete}</span>{/if}
         {#if story.short_description}<span class="description">{story.short_description}</span>{/if}
         <span class="open">{openLabel} <span aria-hidden="true">→</span></span>

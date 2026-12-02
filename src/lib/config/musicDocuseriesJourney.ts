@@ -1,3 +1,5 @@
+import {docuseriesCatalogText, docuseriesCollectionCopy} from '$lib/musicDocuseries/collectionCopy';
+import type {Language} from '$lib/types/playback';
 import type {MusicDocuseriesCollection} from '$lib/musicDocuseries/types';
 
 export const MUSIC_DOCUSERIES_ACCENT = '#d7a64a';
@@ -33,12 +35,20 @@ export function musicDocuseriesCollectionArtwork(slug: string): string {
 
 const DEFAULT_PRESENTATION: DocumentaryPresentation = {accent:MUSIC_DOCUSERIES_ACCENT,kicker:'A TopSpot40 documentary series'};
 
-export function musicDocuseriesCollectionPresentation(slug:string): DocumentaryPresentation {
-    return COLLECTION_PRESENTATION[slug] ?? DEFAULT_PRESENTATION;
+export function musicDocuseriesCollectionPresentation(slug: string, language: Language = 'en'): DocumentaryPresentation {
+    const presentation = COLLECTION_PRESENTATION[slug] ?? DEFAULT_PRESENTATION;
+    if (language === 'en') return presentation;
+    const copy = docuseriesCatalogText[language];
+    return {...presentation, kicker: slug === 'latin_america_and_caribbean' ? copy.regional : copy.series};
 }
 
-export function musicDocuseriesCollectionDescription(collection:MusicDocuseriesCollection): string {
-    return musicDocuseriesCollectionPresentation(collection.slug).description ?? collection.description ?? `Explore the music history and stories featured in ${collection.name}.`;
+export function musicDocuseriesCollectionName(collection: MusicDocuseriesCollection, language: Language): string {
+    return docuseriesCollectionCopy(collection, language)?.name ?? collection.name;
+}
+
+export function musicDocuseriesCollectionDescription(collection: MusicDocuseriesCollection, language: Language = 'en'): string {
+    return docuseriesCollectionCopy(collection, language)?.description
+        ?? musicDocuseriesCollectionPresentation(collection.slug).description ?? collection.description ?? `Explore the music history and stories featured in ${collection.name}.`;
 }
 
 export function formatTargetLength(value?:string|null): string|null {

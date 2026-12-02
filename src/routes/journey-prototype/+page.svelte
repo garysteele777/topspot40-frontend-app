@@ -68,18 +68,12 @@
         }
     };
 
-    const earlyMemberCopy = {
-        en: 'Create your free account by December 31, 2026 to qualify for early-member pricing: $49.99/year or $4.99/month, while continuously subscribed.',
-        es: 'Crea tu cuenta gratuita antes de finalizar el 31 de diciembre de 2026 para acceder al precio de miembro inicial: $49.99/año o $4.99/mes, mientras mantengas tu suscripción activa sin interrupciones.',
-        ptbr: 'Crie sua conta gratuita até 31 de dezembro de 2026 para ter acesso ao preço de membro inicial: $49.99/ano ou $4.99/mês, enquanto mantiver sua assinatura ativa sem interrupções.'
-    };
-
-        const landingOfferCopy = {
+    const landingOfferCopy = {
         en: {
             title: 'Explore first. Join when ready.',
             free: 'Free until July 1, 2027',
             card: 'Choose a language to explore. Signup is optional. No credit card required.',
-            qualify: 'Optional: create your free account by December 31, 2026 to qualify for early-member pricing.',
+            qualify: 'Early-member pricing after the free period: create your account by December 31, 2026 to qualify.',
             price: '$49.99/year or $4.99/month',
             terms: 'Keep this price while continuously subscribed.',
             action: 'View early-member offer'
@@ -88,7 +82,7 @@
             title: 'Explora primero. Únete cuando quieras.',
             free: 'Gratis hasta el 1 de julio de 2027',
             card: 'Elige un idioma para explorar. Registrarte es opcional. No se requiere tarjeta de crédito.',
-            qualify: 'Opcional: crea tu cuenta gratuita antes de finalizar el 31 de diciembre de 2026 para acceder al precio de miembro inicial.',
+            qualify: 'Precio para miembros fundadores después del período gratuito: crea tu cuenta a más tardar el 31 de diciembre de 2026.',
             price: '$49.99/año o $4.99/mes',
             terms: 'Conserva este precio mientras mantengas tu suscripción activa sin interrupciones.',
             action: 'Ver oferta para miembros iniciales'
@@ -97,7 +91,7 @@
             title: 'Explore primeiro. Cadastre-se quando quiser.',
             free: 'Grátis até 1º de julho de 2027',
             card: 'Escolha um idioma para explorar. O cadastro é opcional. Não é necessário cartão de crédito.',
-            qualify: 'Opcional: crie sua conta gratuita até 31 de dezembro de 2026 para ter direito ao preço de membro inicial.',
+            qualify: 'Preço para membros fundadores após o período gratuito: crie sua conta até 31 de dezembro de 2026.',
             price: '$49.99/ano ou $4.99/mês',
             terms: 'Mantenha este preço enquanto sua assinatura permanecer ativa sem interrupções.',
             action: 'Ver oferta para membros iniciais'
