@@ -63,13 +63,13 @@ const collections: Record<string, Record<'es' | 'ptbr', CollectionCopy>> = {
 
 export const docuseriesCatalogText = {
     en: {label: 'Music Docuseries', selected: 'Selected Music Docuseries Collection', available: 'Available stories and episodes',
-        series: 'A TopSpot40 documentary series', regional: 'Influential regional music', story: 'Story', feature: 'Feature',
+        series: 'A TopSpot40 documentary series', regional: 'Influential regional music', story: 'Story', lengths: {feature: 'Feature', standard: 'Standard', short: 'Short'},
         more: (count: number) => `+${count} more`, stories: (count: number) => `${count} ${count === 1 ? 'story' : 'stories'}`},
     es: {label: 'Docuseries musicales', selected: 'Colección de docuseries musicales seleccionada', available: 'Historias y episodios disponibles',
-        series: 'Una serie documental de TopSpot40', regional: 'Música regional que dejó huella', story: 'Historia', feature: 'Reportaje',
+        series: 'Una serie documental de TopSpot40', regional: 'Música regional que dejó huella', story: 'Historia', lengths: {feature: 'Reportaje', standard: 'Estándar', short: 'Breve'},
         more: (count: number) => `+${count} más`, stories: (count: number) => `${count} ${count === 1 ? 'historia' : 'historias'}`},
     ptbr: {label: 'Docusséries musicais', selected: 'Coleção de docusséries musicais selecionada', available: 'Histórias e episódios disponíveis',
-        series: 'Uma série documental do TopSpot40', regional: 'Música regional que marcou época', story: 'História', feature: 'Reportagem',
+        series: 'Uma série documental do TopSpot40', regional: 'Música regional que marcou época', story: 'História', lengths: {feature: 'Reportagem', standard: 'Padrão', short: 'Curta'},
         more: (count: number) => `Mais ${count}`, stories: (count: number) => `${count} ${count === 1 ? 'história' : 'histórias'}`}
 } as const;
 
