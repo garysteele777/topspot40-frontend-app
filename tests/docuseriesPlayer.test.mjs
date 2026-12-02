@@ -64,9 +64,16 @@ prototype.load = function() {media.set(this, {time: 0, ranges: [], paused: true}
 
 const stories = [1, 2, 3].map(id => ({id, slug: `story_${id}`, title: `Story ${id}`, sort_order: id}));
 let requested = [];
-globalThis.fetch = async (input) => {
+let milestoneRequests = [];
+let recordMilestones = true;
+globalThis.fetch = async (input, options) => {
     const url = new URL(input);
     requested.push(url);
+    if (url.pathname.endsWith('/campaign/docuseries-event')) {
+        assert.equal(options.credentials, 'include');
+        milestoneRequests.push(JSON.parse(options.body));
+        return new Response(JSON.stringify({recorded: recordMilestones}));
+    }
     if (url.pathname.endsWith('/collections')) return new Response(JSON.stringify([{id: 1, slug: 'history_eras', name: 'History & Eras', sort_order: 1}]));
     if (url.pathname.endsWith('/items')) return new Response(JSON.stringify(stories));
     const slug = url.searchParams.get('slug');
@@ -243,4 +250,44 @@ test('Stop during group cue restarts the opening; Next during the opening skips 
         await waitFor(() => audio.src.endsWith('/story_1.mp3'));
         assert.deepEqual(JSON.parse(window.localStorage.getItem('ts_docuseries_history_v1')), {});
     } finally {await close();}
+});
+
+test('campaign events exclude cues and seeks, and wait for the server receipt', async () => {
+    window.dataLayer = [];
+    milestoneRequests = [];
+    recordMilestones = false;
+    try {
+        const audio = await open('?type=music_docuseries&collection=history_eras&language=en&group=all');
+        button('Start Group').click();
+        await finishCue(audio, 'group');
+        await waitFor(() => audio.src.includes('/group-intros/'));
+        audio.dispatchEvent(new window.Event('playing'));
+        assert.equal(milestoneRequests.length, 0);
+        audio.dispatchEvent(new window.Event('ended'));
+        await finishCue(audio, 'story');
+        await waitFor(() => audio.src.endsWith('/story_1.mp3'));
+        audio.dispatchEvent(new window.Event('playing'));
+        audio.dispatchEvent(new window.Event('playing'));
+        await waitFor(() => milestoneRequests.length === 1);
+        assert.equal(milestoneRequests[0].event, 'first_play');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(window.dataLayer, []);
+
+        heard(audio, 10);
+        audio.dispatchEvent(new window.Event('ended'));
+        assert.equal(milestoneRequests.length, 1, 'A seek to the end does not complete the program');
+        await finishCue(audio, 'story');
+        await waitFor(() => audio.src.endsWith('/story_2.mp3'));
+        recordMilestones = true;
+        audio.dispatchEvent(new window.Event('playing'));
+        await waitFor(() => window.dataLayer.length === 1);
+        heard(audio, 100);
+        audio.dispatchEvent(new window.Event('ended'));
+        await waitFor(() => window.dataLayer.length === 2);
+        assert.deepEqual(window.dataLayer, [
+            {event: 'first_play', program_id: 'story_2', program_name: 'Story 2', play_mode: 'docuseries', site_language: 'en'},
+            {event: 'program_completed', program_id: 'story_2', program_name: 'Story 2', play_mode: 'docuseries', site_language: 'en'}
+        ]);
+        assert.equal(milestoneRequests[1].playback_id, milestoneRequests[2].playback_id);
+    } finally {recordMilestones = true; await close();}
 });
