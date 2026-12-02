@@ -2,12 +2,16 @@
     import {
         musicDocuseriesCollectionArtwork,
         musicDocuseriesCollectionDescription,
+        musicDocuseriesCollectionName,
         musicDocuseriesCollectionPresentation
     } from '$lib/config/musicDocuseriesJourney';
     import type {MusicDocuseriesCollection, MusicDocuseriesStory} from '$lib/musicDocuseries/types';
     import {docuseriesHistoryStore, docuseriesProgress} from '$lib/musicDocuseries/history';
     import {docuseriesText} from '$lib/musicDocuseries/groupPlayback';
     import type {Language} from '$lib/types/playback';
+
+    import {docuseriesCatalogText} from '$lib/musicDocuseries/collectionCopy';
+    import {docuseriesStoryTitle} from '$lib/musicDocuseries/storyTitles';
 
     export let collection: MusicDocuseriesCollection;
     export let language: Language = 'en';
@@ -18,8 +22,10 @@
     export let loadingLabel = 'Loading available stories…';
     export let emptyLabel = 'No stories are currently available in this collection.';
 
-    $: presentation = musicDocuseriesCollectionPresentation(collection.slug);
-    $: description = musicDocuseriesCollectionDescription(collection);
+    $: presentation = musicDocuseriesCollectionPresentation(collection.slug, language);
+    $: labels = docuseriesCatalogText[language];
+    $: name = musicDocuseriesCollectionName(collection, language);
+    $: description = musicDocuseriesCollectionDescription(collection, language);
     $: previewStories = stories.slice(0, 8);
     $: remainingStories = Math.max(0, stories.length - previewStories.length);
     $: exploreHref = `/journey-prototype/music-docuseries/${encodeURIComponent(collection.slug)}`;
@@ -34,8 +40,8 @@
             <span class="artwork-shade"></span>
         </div>
         <div>
-            <p class="eyebrow">Selected Music Docuseries Collection</p>
-            <h2>{collection.name}</h2>
+            <p class="eyebrow">{labels.selected}</p>
+            <h2>{name}</h2>
             <small>{presentation.kicker}</small>
         </div>
     </div>
@@ -43,7 +49,7 @@
     <p class="description">{description}</p>
 
     <section class="stories" aria-labelledby="available-stories-heading">
-        <h3 id="available-stories-heading">Available stories and episodes</h3>
+        <h3 id="available-stories-heading">{labels.available}</h3>
         {#if storiesLoading}
             <p class="preview-state" aria-live="polite">{loadingLabel}</p>
         {:else if storiesError}
@@ -52,19 +58,19 @@
             <p class="preview-state">{emptyLabel}</p>
         {:else}
             <p class="completion">{progress.complete ? `✓ ${docuseriesText[language].allComplete}` : docuseriesText[language].progress(progress.completed, progress.total)}</p>
-            <ul aria-label={`${collection.name} story preview`}>
+            <ul aria-label={labels.available}>
                 {#each previewStories as story, index (`${story.id}:${story.slug}`)}
-                    <li><span>{index + 1}</span>{story.title}{#if $docuseriesHistoryStore[story.slug]}<small aria-label={docuseriesText[language].complete}>✓</small>{/if}</li>
+                    <li><span>{index + 1}</span>{docuseriesStoryTitle(story.slug, story.title, language)}{#if $docuseriesHistoryStore[story.slug]}<small aria-label={docuseriesText[language].complete}>✓</small>{/if}</li>
                 {/each}
                 {#if remainingStories > 0}
-                    <li class="more">+{remainingStories} more</li>
+                    <li class="more">{labels.more(remainingStories)}</li>
                 {/if}
             </ul>
         {/if}
     </section>
 
     <a class="explore" href={exploreHref}>
-        {exploreLabel} {collection.name}<span aria-hidden="true">→</span>
+        {exploreLabel} {name}<span aria-hidden="true">→</span>
     </a>
 </article>
 

@@ -3,7 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
         const env = loadEnv(mode, '.', '');
-        const appCommit = env.COMMIT?.slice(0, 7) ?? 'development';
+        const appCommit = (env.COMMIT_REF || env.COMMIT)?.slice(0, 7) ?? 'development';
         const buildDate = new Date().toISOString();
 
         return {

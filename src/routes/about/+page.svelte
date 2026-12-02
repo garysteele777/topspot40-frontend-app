@@ -62,10 +62,12 @@
         <h2>App Information</h2>
 
         <dl>
-            <div>
-                <dt>Version</dt>
-                <dd>{__APP_COMMIT__}</dd>
-            </div>
+            {#if __APP_COMMIT__ !== 'development'}
+                <div>
+                    <dt>Version</dt>
+                    <dd>{__APP_COMMIT__}</dd>
+                </div>
+            {/if}
 
             <div>
                 <dt>Build date</dt>
