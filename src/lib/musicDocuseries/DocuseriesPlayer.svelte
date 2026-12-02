@@ -1,6 +1,8 @@
 <script lang="ts">
     import {onMount, onDestroy} from 'svelte';
     import {goto} from '$app/navigation';
+    import {confirmDocuseriesMilestone} from '$lib/analytics/campaignEvents';
+    import ProgramFeedback from './ProgramFeedback.svelte';
     import {backendUrl} from '$lib/api/backendBase';
     import {readLanguagePreference} from '$lib/languagePreferences';
     import {loadMusicDocuseriesCollections, loadMusicDocuseriesStories} from './catalogAdapter';
@@ -47,6 +49,9 @@
     let duration = 0;
     let run = 0;
     let activeSlug = '';
+    let playbackId = '';
+    let firstPlayReported = false;
+    let feedbackProgram: {id: string; playbackId: string} | null = null;
     let disposed = false;
     const abort = new AbortController();
     $: text = docuseriesText[language];
@@ -75,6 +80,21 @@
         return recordings.get(slug)!;
     }
 
+    function campaignProgram() {
+        return {
+            program_id: docuseriesCodeForSlug(activeSlug) ?? activeSlug,
+            program_name: docuseriesStoryTitle(activeSlug, story?.title ?? '', language),
+            play_mode: 'docuseries' as const,
+            site_language: language === 'ptbr' ? 'pt-BR' as const : language
+        };
+    }
+
+    function reportFirstPlay() {
+        if (!activeSlug || !playbackId || firstPlayReported || disposed) return;
+        firstPlayReported = true;
+        void confirmDocuseriesMilestone('first_play', activeSlug, playbackId, campaignProgram());
+    }
+
     function trackCompletion() {
         currentTime = audio?.currentTime ?? 0;
         duration = Number.isFinite(audio?.duration) ? audio.duration : 0;
@@ -93,6 +113,8 @@
     function releaseAudio() {
         pause();
         activeSlug = '';
+        playbackId = '';
+        firstPlayReported = false;
         audio?.removeAttribute('src');
         audio?.load();
         bed?.removeAttribute('src');
@@ -133,6 +155,7 @@
         const token = ++run;
         releaseAudio();
         message = '';
+        feedbackProgram = null;
         showText = false;
         finished = false;
         started = true;
@@ -174,6 +197,7 @@
             audio.src = '/docuseries/cues/story-opening.mp3';
         } else {
             activeSlug = slug;
+            playbackId = globalThis.crypto?.randomUUID?.() ?? '';
             audio.src = `${storageBase}${story.tts_bucket}/${story.tts_key}`;
             if (story.bed_bucket && story.bed_key) bed.src = `${storageBase}${story.bed_bucket}/${story.bed_key}`;
         }
@@ -208,8 +232,15 @@
         trackCompletion();
         playing = false;
         bed.pause();
-        if (cue || introduction) void startCurrent(cue !== 'story');
-        else if (mode) void next();
+        if (cue || introduction) { void startCurrent(cue !== 'story'); return; }
+        if (activeSlug && playbackId && audio && hasListenedEnough(audio.played, duration)) {
+            const program = campaignProgram();
+            void confirmDocuseriesMilestone('program_completed', activeSlug, playbackId, program);
+            if (!mode || index + 1 === queue.length) {
+                feedbackProgram = {id: program.program_id, playbackId};
+            }
+        }
+        if (mode) void next();
         else { started = false; }
     }
 
@@ -293,7 +324,7 @@
 </script>
 
 <audio bind:this={audio} preload="auto" on:timeupdate={trackCompletion} on:ended={ended}
-    on:pause={() => { trackCompletion(); playing = false; bed?.pause(); }}
+    on:playing={reportFirstPlay} on:pause={() => { trackCompletion(); playing = false; bed?.pause(); }}
     on:play={() => playing = true} on:loadedmetadata={trackCompletion} on:error={audioError}></audio>
 <audio bind:this={bed} loop preload="none"></audio>
 <div class="doc-player">
@@ -319,6 +350,11 @@
                 {#if mode && !finished && (introduction || index + 1 < queue.length)}<button class="secondary" disabled={loading} on:click={next}>{text.next} →</button>{/if}
             {/if}
         </div>
+        {#if feedbackProgram}
+            {#key feedbackProgram.playbackId}
+                <ProgramFeedback programId={feedbackProgram.id} {language} />
+            {/key}
+        {/if}
         {#if mode && !finished && nextStory}
             <p class="up-next">{text.upNext}: {docuseriesStoryTitle(nextStory.slug, nextStory.title, language)}</p>
         {/if}

@@ -1,4 +1,4 @@
-import { getBackendUrl } from '$lib/config';
+import { getBackendUrl } from '../config';
 
 export type FeedbackType = 'bug' | 'feature' | 'feedback';
 export type FeedbackCategory = 'contact' | 'general_feedback' | 'content_issue';
