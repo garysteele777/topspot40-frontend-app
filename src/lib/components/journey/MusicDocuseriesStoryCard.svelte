@@ -21,7 +21,7 @@
     let imageFailed = false;
     $: returnTo = `/journey-prototype/music-docuseries/${encodeURIComponent(collectionSlug)}`;
     $: href = `/story-player?type=music_docuseries&slug=${encodeURIComponent(story.slug)}&language=${language === 'ptbr' ? 'pt-BR' : language}&collection=${encodeURIComponent(collectionSlug)}&returnTo=${encodeURIComponent(returnTo)}`;
-    $: targetLength = formatTargetLength(story.target_length);
+    $: targetLength = formatTargetLength(story.target_length, language);
     $: catalogCode = docuseriesCodeForSlug(story.slug);
 </script>
 
@@ -34,7 +34,7 @@
         <span class="episode">{episodeNumber}</span>
     </span>
     <span class="copy">
-        <small>{docuseriesCatalogText[language].story} {episodeNumber}{catalogCode ? ` • ${catalogCode}` : ''}{targetLength ? ` • ${targetLength === 'Feature' ? docuseriesCatalogText[language].feature : targetLength}` : ''}</small>
+        <small>{docuseriesCatalogText[language].story} {episodeNumber}{catalogCode ? ` • ${catalogCode}` : ''}{targetLength ? ` • ${targetLength}` : ''}</small>
         <strong>{docuseriesStoryTitle(story.slug, story.title, language)}</strong>
         {#if $docuseriesHistoryStore[story.slug]}<span class="complete">✓ {docuseriesText[language].complete}</span>{/if}
         {#if story.short_description}<span class="description">{story.short_description}</span>{/if}

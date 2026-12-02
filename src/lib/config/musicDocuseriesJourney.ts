@@ -51,7 +51,11 @@ export function musicDocuseriesCollectionDescription(collection: MusicDocuseries
         ?? musicDocuseriesCollectionPresentation(collection.slug).description ?? collection.description ?? `Explore the music history and stories featured in ${collection.name}.`;
 }
 
-export function formatTargetLength(value?:string|null): string|null {
+export function formatTargetLength(value?: string | null, language: Language = 'en'): string | null {
     if (!value) return null;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'feature' || normalized === 'standard' || normalized === 'short') {
+        return docuseriesCatalogText[language].lengths[normalized];
+    }
     return value.replace(/[_-]+/g,' ').replace(/\b\w/g,character => character.toUpperCase());
 }

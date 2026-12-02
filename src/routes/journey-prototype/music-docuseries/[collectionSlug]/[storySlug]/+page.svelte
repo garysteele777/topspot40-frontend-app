@@ -103,7 +103,7 @@
         : collection ? musicDocuseriesCollectionName(collection, language) : docuseriesCatalogText[language].label;
     $: presentation = musicDocuseriesCollectionPresentation(collection?.slug ?? '', language);
     $: artwork = !imageFailed && story?.artwork_url ? story.artwork_url : MUSIC_DOCUSERIES_FALLBACK_ARTWORK;
-    $: targetLength = formatTargetLength(story?.target_length);
+    $: targetLength = formatTargetLength(story?.target_length, language);
     $: catalogCode = docuseriesCodeForSlug(story?.slug);
     $: backHref = collectionPath();
 </script>
@@ -157,7 +157,7 @@
             <div class="preview-copy">
                 <span class="eyebrow">{text[language].story}{catalogCode ? ` • ${catalogCode}` : ''}<span aria-hidden="true"> • </span>{musicDocuseriesCollectionName(collection, language)}</span>
                 <h2>{title}</h2>
-                {#if targetLength}<strong>{targetLength === 'Feature' ? docuseriesCatalogText[language].feature : targetLength}</strong>{/if}
+                {#if targetLength}<strong>{targetLength}</strong>{/if}
                 {#if story.short_description}<p>{story.short_description}</p>{/if}
                 <button type="button" class="start" on:click={startStory}><span aria-hidden="true">▶</span>{text[language].start}</button>
             </div>
