@@ -8,15 +8,27 @@ register('./helpers/svelteKitAliasLoader.mjs', import.meta.url);
 
 const {load} = await import('../src/routes/+page.server.ts');
 
-async function expectRedirect({accessToken, fetch}, location) {
+async function expectRedirect({accessToken, fetch, search = ''}, location) {
     await assert.rejects(
         () => load({
             cookies: {get: () => accessToken},
-            fetch
+            fetch,
+            url: new URL(`https://topspot40.com/${search}`)
         }),
         error => error?.status === 302 && error?.location === location
     );
 }
+
+test('Spanish and Portuguese ad links open the localized welcome page and keep attribution', async () => {
+    for (const language of ['es', 'pt']) {
+        const search = `?lang=${language}&gclid=test-click&utm_source=youtube`;
+        await expectRedirect({
+            accessToken: 'session-token',
+            fetch: () => assert.fail('campaign welcome is public'),
+            search
+        }, `/welcome${search}`);
+    }
+});
 
 test('root without an access token redirects to language selection without calling auth', async () => {
     let fetchCalled = false;

@@ -7,10 +7,20 @@ import {
     TTS_LANGUAGE_PREFERENCE_KEY,
     normalizeLanguagePreference,
     normalizeSelectedLanguages,
+    readLandingLanguage,
     readLanguagePreference,
     readStoredLanguagePreference,
     writeLanguagePreference
 } from '../src/lib/languagePreferences.ts';
+
+test('campaign links accept Spanish and Brazilian Portuguese aliases', () => {
+    for (const value of ['pt', 'pt-BR', 'ptbr']) {
+        assert.equal(readLandingLanguage(new URLSearchParams({lang: value})), 'ptbr');
+    }
+    assert.equal(readLandingLanguage(new URLSearchParams('lang=es&gclid=test')), 'es');
+    assert.equal(readLandingLanguage(new URLSearchParams('lang=unsupported')), null);
+    assert.equal(readLandingLanguage(new URLSearchParams()), null);
+});
 
 function storage(entries = {}) {
     const values = new Map(Object.entries(entries));

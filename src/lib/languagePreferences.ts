@@ -16,6 +16,12 @@ export function normalizeLanguagePreference(
     return isLanguagePreference(value) ? value : fallback;
 }
 
+export function readLandingLanguage(search: URLSearchParams): Language | null {
+    const value = search.get('lang')?.toLowerCase();
+    if (value === 'pt' || value === 'pt-br') return 'ptbr';
+    return isLanguagePreference(value) ? value : null;
+}
+
 export function normalizeSelectedLanguages(
     values: readonly unknown[]
 ): Language[] {
