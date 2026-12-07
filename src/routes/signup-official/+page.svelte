@@ -6,6 +6,7 @@
         import { supabase } from '$lib/supabaseClient';
         import posthog from 'posthog-js';
         import { identifyPostHogUser } from '$lib/analytics/posthog';
+        import { reportCampaignSignup } from '$lib/analytics/campaignEvents';
 
         let language: 'en' | 'es' | 'pt-BR' = 'en';
         let email = '';
@@ -167,6 +168,7 @@
                                 typeof result?.user_id === 'string'
                         ) {
                                 try {
+                                        reportCampaignSignup(language);
                                         identifyPostHogUser(posthog, { id: result.user_id });
                                         posthog.capture('signup_completed', { language });
                                 } catch (analyticsError) {

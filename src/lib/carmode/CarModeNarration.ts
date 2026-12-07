@@ -32,6 +32,7 @@ export type CarModeNarrationDependencies = {
     resetGuidedReadyState: () => void;
     setGuidedReady: (ready: boolean) => void;
     onNarrationStart?: (phase: CarModeNarrationPhase, track: CarModeTrack) => void;
+    onNarrationPlaying?: () => void;
     onNarrationComplete?: (phase: CarModeNarrationPhase, track: CarModeTrack) => void;
 };
 
@@ -135,6 +136,7 @@ export function createCarModeNarration(
                                 trackToken(currentTrack) === token
                             ) {
                                 dependencies.setIsPlaying(true);
+                                dependencies.onNarrationPlaying?.();
                             }
                         }
                     );
