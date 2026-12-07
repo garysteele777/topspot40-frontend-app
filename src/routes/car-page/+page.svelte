@@ -3183,6 +3183,7 @@
 
     // TOPSPOT_LOCAL_RECORDER_V2_BEGIN
     import LocalProgramRecorder from '$lib/components/car/LocalProgramRecorder.svelte';
+    import type {BatchProgram} from '$lib/carmode/localRecorderBatch';
     let localRecorderMounted = false;
     let localRecorderState = {active: false, done: false, error: '', completed: [] as number[]};
     let localRecorderPlan: CarModeTrack[] = [];
@@ -3258,27 +3259,29 @@
             await autoPlay.playSelectedTrack(next, {preserveSpotifyWindow: true});
         } catch (error) { localRecorderStop(String(error)); }
     }
-    // TOPSPOT_ROCK_EN_BATCH_V1: load through the normal program loader without
-    // navigating away from the recorder or losing the reserved Spotify window.
-    async function localRecorderLoadBluesJazz(code: string, target: Record<string, any>, cancelled: () => boolean) {
-        const decades = Array.from({length: 8}, (_, i) => `${1950 + i * 10}s`);
-        const index = decades.indexOf(target?.decade_slug);
+    // Use the normal program loader and keep the reserved Spotify window open.
+    async function localRecorderLoadBatchProgram(program: BatchProgram, cancelled: () => boolean) {
         if (!localRecorderEnabled() || cancelled()) throw new Error('Recording cancelled.');
-        if (!/^N-\d{3}$/.test(code) || index < 0 || !/^(?:bluesjazz|jazzblues)$/.test(String(target?.genre_slug ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')))
-            throw new Error('Invalid Blues Jazz batch destination.');
         if (localRecorderState.active || get(isPlaying)) throw new Error('Stop playback before loading the next program.');
         if (requests.length) throw new Error('Clear Requests before recording.');
         const previous = get(currentSelection);
         const preferences = get(playbackSettingsStore);
-        if (!previous || previous.language !== 'en')
-            throw new Error('English is required for this batch.');
+        if (!previous || (previous.language !== 'en' &&
+            !(previous.language === 'es' && program.kind === 'collection')))
+            throw new Error('This batch requires English or Spanish for Collections and English for Nostalgia.');
         localRecorderStop('', false);
         stopPlaybackPolling();
         resetSelectionPlaybackState();
-        const selection = {...previous, mode: 'decade_genre' as const, programType: PROGRAM_TYPES.PROGRAM_DG,
-            language: 'en' as const, languages: ['en' as const],
-            context: {decade: target.decade_slug, genre: target.genre_slug},
-            startRank: 1, endRank: 45, currentRank: 1};
+        const selection: typeof previous = {...previous, startRank: 1, endRank: 45, currentRank: 1};
+        if (program.kind === 'nostalgia') {
+            selection.mode = 'decade_genre';
+            selection.programType = PROGRAM_TYPES.PROGRAM_DG;
+            selection.context = {decade: program.target.decade_slug, genre: program.target.genre_slug};
+        } else {
+            selection.mode = 'collection';
+            selection.programType = PROGRAM_TYPES.PROGRAM_COL;
+            selection.context = {collection_slug: program.target.slug, collection_group_slug: program.groupSlug};
+        }
         currentSelection.set(selection);
         localRecorderPlan = [];
         localRecorderState = {active: false, done: false, error: '', completed: []};
@@ -3286,14 +3289,14 @@
         await tick();
         if (cancelled()) throw new Error('Recording cancelled.');
         if (get(currentSelection) !== selection) throw new Error('Program changed while loading.');
-        if (!get(tracks).length) throw new Error(`${code}: track loading failed. Batch stopped.`);
-        const url = programCodeUrlFromPreferences({kind: 'nostalgia', target}, 'en', preferences);
+        if (!get(tracks).length) throw new Error(`${program.code}: track loading failed. Batch stopped.`);
+        const url = programCodeUrlFromPreferences(program, previous.language, preferences);
         if (url) replaceState(url, {});
         return localRecorderSnapshot();
     }
     const localRecorderController = {snapshot: localRecorderSnapshot, prepare: localRecorderPrepare,
         reserve: () => spotify.prepareAutoWindow(), start: localRecorderStart,
-        stop: (message = '') => localRecorderStop(message), loadBluesJazz: localRecorderLoadBluesJazz};
+        stop: (message = '') => localRecorderStop(message), loadBatchProgram: localRecorderLoadBatchProgram};
     onMount(() => {
         localRecorderMounted = localRecorderEnabled();
         return () => { if (localRecorderState.active) localRecorderStop('Recording page closed.'); };

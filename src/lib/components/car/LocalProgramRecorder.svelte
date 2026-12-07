@@ -3,13 +3,16 @@
     import {getFavorites} from '$lib/favorites/favorites';
     import {lookupProgramCode} from '$lib/api/programCode.js';
     import {getBackendUrl} from '$lib/config';
+    import {loadCatalogOnce} from '$lib/stores/loadCatalogOnce';
+    import {catalog as playbackCatalog} from '$lib/stores/catalogStore';
+    import {getRecorderBatchScope, planAllCollectionsBatch, planRecorderBatch, type BatchProgram} from '$lib/carmode/localRecorderBatch';
     import type {CarModeTrack} from '$lib/carmode/CarMode.store';
     type Snapshot = {active: boolean; done: boolean; error: string; completed: number[];
         rank: number | null; phase: string; playing: boolean; status: string; language: string;
         mode?: string; context: Record<string, any>; preferences: Record<string, any>; tracks: CarModeTrack[]};
     export let controller: {snapshot: () => Snapshot; prepare: (ranks: number[]) => Snapshot;
         reserve: () => boolean; start: () => Promise<void>; stop: (message?: string) => void;
-        loadBluesJazz: (code: string, target: Record<string, any>, cancelled: () => boolean) => Promise<Snapshot>};
+        loadBatchProgram: (program: BatchProgram, cancelled: () => boolean) => Promise<Snapshot>};
     type Plan = {suffix: string; ranks: number[]};
     let opened = false;
     let key = '';
@@ -20,7 +23,19 @@
     let running = false;
     let stopping = false;
     let busy = false; // Keep Start locked until pending requests from Stop have settled.
-    const bluesJazzCodes = Array.from({length: 64}, (_, i) => `N-${String(i + 1).padStart(3, '0')}`);
+    let batchScope: ReturnType<typeof getRecorderBatchScope> = null;
+    function groupBatchLanguage(scope: typeof batchScope): 'en' | 'es' {
+        return scope?.kind === 'collection' && scope.slug === 'specialty_mixes' ? 'es' : 'en';
+    }
+    function batchLanguageName(language: 'en' | 'es') {
+        return language === 'es' ? 'Spanish' : 'English';
+    }
+    let canBatchAllCollections = false;
+    let spanishCollectionGroups: {slug: string; name: string}[] = [];
+    const spanishGroupPrefix = 'collection-group-es:';
+    const isSpanishGroupChoice = (value: string) => value.startsWith(spanishGroupPrefix);
+    const isBatchChoice = (value: string) => value === 'current-batch' ||
+        value === 'all-collections-en' || isSpanishGroupChoice(value);
     let batchProgress = '';
     let batchProgram = '';
     let connecting = false;
@@ -80,7 +95,7 @@
     }
     function plans(snapshot: Snapshot): Plan[] {
         const last = recordingLastRank(snapshot);
-        if (choice === 'all' || choice === 'blues-jazz-en') return Array.from({length: Math.ceil(last / 9)}, (_, i) => section(i + 1, last));
+        if (choice === 'all' || isBatchChoice(choice)) return Array.from({length: Math.ceil(last / 9)}, (_, i) => section(i + 1, last));
         if (choice !== 'favs') return [section(Number(choice), last)];
         const isCollection = snapshot.mode === 'collection';
         const group = snapshot.tracks[0]?.favoriteGroup ?? (isCollection
@@ -128,13 +143,24 @@
         opened = true;
         files = []; skippedFiles = []; folder = ''; code = ''; batchProgress = ''; batchProgram = ''; message = 'Choose sections or favorites. Your current narration settings will be used.';
         try {
-            const last = recordingLastRank(controller.snapshot());
+            const snapshot = controller.snapshot();
+            batchScope = getRecorderBatchScope(snapshot, $playbackCatalog);
+            canBatchAllCollections = snapshot.mode === 'collection' && snapshot.language === 'en' &&
+                !!$playbackCatalog?.collectionGroups?.length;
+            spanishCollectionGroups = snapshot.mode === 'collection'
+                ? ($playbackCatalog?.collectionGroups ?? []).filter(group => group.items.length) : [];
+            if (choice === 'all-collections-en' && !canBatchAllCollections) choice = '1';
+            if (choice === 'current-batch' && (!batchScope || snapshot.language !== 'en' || groupBatchLanguage(batchScope) === 'es'))
+                choice = '1';
+            if (isSpanishGroupChoice(choice) && (snapshot.language !== 'es' ||
+                !spanishCollectionGroups.some(group => spanishGroupPrefix + group.slug === choice))) choice = '1';
+            const last = recordingLastRank(snapshot);
             sectionCount = Math.ceil(last / 9);
             sectionChoices = Array.from({length: sectionCount}, (_, i) => {
                 const first = i * 9 + 1;
                 return {value: String(i + 1), label: `Record section ${i + 1} — tracks ${first}–${Math.min(first + 8, last)}`};
             });
-            if (!['all', 'favs', 'blues-jazz-en'].includes(choice) && Number(choice) > sectionCount) choice = '1';
+            if (!['all', 'favs'].includes(choice) && !isBatchChoice(choice) && Number(choice) > sectionCount) choice = '1';
         } catch (e) { sectionChoices = []; message = errorText(e); }
 
         const name = (event as CustomEvent<{name: string}>).detail?.name;
@@ -166,9 +192,16 @@
         // Reserve the Spotify window in this actual click, before asynchronous requests.
         if (busy || stopping) return;
         const initial = controller.snapshot();
-        const isBluesJazzBatch = choice === 'blues-jazz-en';
-        if (isBluesJazzBatch && initial.language !== 'en') {
-            message = 'Choose English before starting the Blues Jazz batch.'; return;
+        const allCollections = choice === 'all-collections-en';
+        const spanishGroup = isSpanishGroupChoice(choice);
+        const selectedGroupSlug = spanishGroup ? choice.slice(spanishGroupPrefix.length) : '';
+        const isBatch = isBatchChoice(choice);
+        if ((allCollections || spanishGroup) && initial.mode !== 'collection') {
+            message = 'Open a Collections program before starting the batch.'; return;
+        }
+        const requiredBatchLanguage = spanishGroup ? 'es' : 'en';
+        if (isBatch && initial.language !== requiredBatchLanguage) {
+            message = `Choose ${batchLanguageName(requiredBatchLanguage)} before starting the batch.`; return;
         }
         const initialPreferences = JSON.stringify(initial.preferences);
         let snapshot = initial;
@@ -178,10 +211,6 @@
         running = true; busy = true; batchProgress = ''; batchProgram = ''; files = []; skippedFiles = []; folder = ''; session = ''; run = '';
         try {
             if (!key.trim()) throw new Error('Connect the Windows recorder first.');
-            const match = /^([NC])?-?(\d{1,3})$/i.exec((isBluesJazzBatch ? bluesJazzCodes[0] : code).trim());
-            if (!match || +match[2] < 1) throw new Error('Enter a Nostalgia N-xxx or Collections C-xxx program code.');
-            const prefix = (match[1] || (snapshot.mode === 'collection' ? 'C' : 'N')).toUpperCase();
-            const firstCode = `${prefix}-${String(+match[2]).padStart(3, '0')}`;
             const helper = await api('/health');
             const cancelled = () => ticket !== generation || disposed;
             const assertReady = () => {
@@ -190,36 +219,57 @@
                 if (JSON.stringify(now.preferences) !== initialPreferences || now.language !== initial.language)
                     throw new Error('Narration or playback preferences changed. Batch stopped.');
             };
-            // Validate all catalog destinations before starting the first capture.
-            const programs: {code: string; catalog: any}[] = [];
-            for (const program of isBluesJazzBatch ? bluesJazzCodes : [firstCode]) {
+            // Resolve every destination before starting the first capture.
+            let batchName = '';
+            let programs: {code: string; catalog: Awaited<ReturnType<typeof lookupProgramCode>>; destination?: BatchProgram}[];
+            if (isBatch) {
+                message = 'Checking the catalog for batch programs…';
+                const groupedCatalog = await loadCatalogOnce();
                 assertReady();
-                const catalog = await lookupProgramCode(program);
+                const selectedGroup = spanishGroup
+                    ? groupedCatalog.collectionGroups?.find(group => group.slug === selectedGroupSlug) : undefined;
+                if (spanishGroup && !selectedGroup?.items.length)
+                    throw new Error('The selected Spanish Collections group is unavailable. Nothing started.');
+                const scope = selectedGroup ? {kind: 'collection' as const, slug: selectedGroup.slug,
+                    name: selectedGroup.name, collectionSlugs: selectedGroup.items.map((item: { slug: string }) => item.slug)}
+                    : allCollections ? null : getRecorderBatchScope(initial, groupedCatalog);
+                if (!allCollections && !scope) throw new Error('Select a Nostalgia genre or a Collections program first.');
+                const response = await fetch(`${getBackendUrl()}/api/catalog/programs`,
+                    {signal: AbortSignal.timeout(15000)});
+                if (!response.ok) throw new Error('Unable to load the program catalog.');
+                const registry = (await response.json()).programs;
                 assertReady();
-                if (isBluesJazzBatch) {
-                    if (catalog.kind !== 'nostalgia' || !/^(?:bluesjazz|jazzblues)$/.test(String(catalog.target?.genre_slug ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''))) continue;
-                }
-                programs.push({code: program, catalog});
+                if (!Array.isArray(registry)) throw new Error('The program catalog returned an invalid response.');
+                if (JSON.stringify(controller.snapshot().context) !== JSON.stringify(initial.context))
+                    throw new Error('Program changed while checking the catalog. Nothing started.');
+                if (scope && !spanishGroup && groupBatchLanguage(scope) !== requiredBatchLanguage)
+                    throw new Error('Batch group changed while checking the catalog. Nothing started.');
+                batchName = scope ? `${batchLanguageName(requiredBatchLanguage)} ${scope.name}` : 'English Collections';
+                const destinations = scope
+                    ? planRecorderBatch(scope, registry)
+                    : planAllCollectionsBatch(groupedCatalog, registry);
+                programs = destinations.map(destination => ({code: destination.code, catalog: destination, destination}));
+            } else {
+                const match = /^([NC])?-?(\d{1,3})$/i.exec(code.trim());
+                if (!match || +match[2] < 1) throw new Error('Enter a Nostalgia N-xxx or Collections C-xxx program code.');
+                const prefix = (match[1] || (snapshot.mode === 'collection' ? 'C' : 'N')).toUpperCase();
+                const firstCode = `${prefix}-${String(+match[2]).padStart(3, '0')}`;
+                programs = [{code: firstCode, catalog: await lookupProgramCode(firstCode)}];
             }
-            if (isBluesJazzBatch) {
-                programs.sort((a, b) => a.catalog.target.decade_slug.localeCompare(b.catalog.target.decade_slug));
-                const expected = Array.from({length: 8}, (_, i) => `${1950 + i * 10}s`);
-                if (programs.length !== 8 || programs.some((p, i) => p.catalog.target.decade_slug !== expected[i]))
-                    throw new Error('Expected one Blues Jazz program per decade, 1950s–2020s. Nothing started.');
-            }
+
             try { wakeLock = await (navigator as any).wakeLock?.request('screen'); } catch { /* Keep PC awake manually if unavailable. */ }
             for (const [index, program] of programs.entries()) {
                 assertReady();
                 const normalizedCode = program.code;
                 const catalog = program.catalog;
-                if (isBluesJazzBatch) {
-                    batchProgress = `Blues Jazz English · Program ${index + 1}/${programs.length} · ${normalizedCode}`;
+                batchProgram = normalizedCode;
+                if (program.destination) {
+                    batchProgress = `${batchName} · Program ${index + 1}/${programs.length} · ${normalizedCode}`;
                     message = `Loading ${normalizedCode}…`;
-                    snapshot = await controller.loadBluesJazz(normalizedCode, catalog.target, cancelled);
+                    snapshot = await controller.loadBatchProgram(program.destination, cancelled);
                     assertReady();
                     code = normalizedCode;
                 }
-                batchProgram = normalizedCode;
                 run = ''; // Each program owns its recording folder/run identity.
 
                 const matchesNostalgia = snapshot.mode === 'decade_genre' && catalog.kind === 'nostalgia' &&
@@ -227,11 +277,13 @@
                     String(catalog.target?.genre_slug) === String(snapshot.context.genre);
                 const collectionSlug = snapshot.context.collection_slug ?? snapshot.context.collectionSlug;
                 const matchesCollection = snapshot.mode === 'collection' && catalog.kind === 'collection' &&
-                    typeof collectionSlug === 'string' && !!collectionSlug && catalog.target?.slug === collectionSlug;
+                    typeof collectionSlug === 'string' && !!collectionSlug && catalog.target?.slug === collectionSlug &&
+                    (program.destination?.kind !== 'collection' ||
+                        program.destination.groupSlug === snapshot.context.collection_group_slug);
                 if (!matchesNostalgia && !matchesCollection) throw new Error('The program code does not match the loaded program.');
                 let jobs = plans(snapshot);
                 if (ticket !== generation || disposed) throw new Error('Recording cancelled.');
-                if (choice === 'all' || isBluesJazzBatch) {
+                if (choice === 'all' || isBatch) {
                     if (helper.skip_existing !== true) throw new Error('Update and restart recorder_service.py to use Record All with Supabase checking.');
                     message = 'Checking Supabase for existing recordings…';
                     const checked = await api('/existing', {program: normalizedCode,
@@ -327,7 +379,7 @@
                 }
             } // Next catalog program; completed sections have already been finalized.
             controller.stop();
-            message = `${isBluesJazzBatch ? 'English Blues Jazz batch finished.' : 'Recording finished.'}${skippedFiles.length ? ` Skipped ${skippedFiles.length} existing sections.` : ''} Listen to the MP3s to check narration, music and song endings. Check the recorder terminal for upload results.`;
+            message = `${isBatch ? `${batchLanguageName(requiredBatchLanguage)} batch finished.` : 'Recording finished.'}${skippedFiles.length ? ` Skipped ${skippedFiles.length} existing sections.` : ''} Listen to the MP3s to check narration, music and song endings. Check the recorder terminal for upload results.`;
         } catch (e) {
             // A cancelled preflight must not stop a newer recording attempt.
             if (ticket === generation && !disposed) await abort(`${batchProgram ? batchProgram + ': ' : ''}${errorText(e)}`);
@@ -366,10 +418,25 @@
                     <option value={sectionChoice.value}>{sectionChoice.label}</option>
                 {/each}
                 <option value="all">Record all sections — skip existing ({sectionCount} sections)</option>
-                <option value="blues-jazz-en">All English Blues Jazz Batch — all 8 decades, skip existing</option>
+                {#if batchScope && groupBatchLanguage(batchScope) === 'en'}
+                    <option value="current-batch" disabled={controller.snapshot().language !== 'en'}>
+                        All English {batchScope.name} Batch — {batchScope.kind === 'nostalgia'
+                            ? `all ${batchScope.decades.length} decades` : 'all collections in this group'}, skip existing
+                    </option>
+                {/if}
+                {#if canBatchAllCollections}
+                    <option value="all-collections-en">All English Collections Batch — all groups, skip existing</option>
+                {/if}
+                {#if spanishCollectionGroups.length}
+                    <optgroup label="Spanish Collections Batches" disabled={controller.snapshot().language !== 'es'}>
+                        {#each spanishCollectionGroups as group (group.slug)}
+                            <option value={spanishGroupPrefix + group.slug}>All Spanish {group.name} Batch</option>
+                        {/each}
+                    </optgroup>
+                {/if}
                 <option value="favs">Record Favorites only — one MP3</option>
             </select></label>
-            {#if choice === 'blues-jazz-en'}<p class="hint">English Blues Jazz: all 8 decades, 1950s–2020s. Finds the Blues Jazz program codes in the catalog before recording. Records every section using your current narration settings. Checks Supabase and skips existing sections in each program. Stops on an error. Restart this batch to check again and continue with missing sections.</p>{/if}
+            {#if isBatchChoice(choice)}<p class="hint">Records missing sections for every program in this batch using your current narration settings. Restart the batch to continue where you left off.</p>{/if}
             {#if choice === 'all'}<p class="hint">Checks this program and narration language in Supabase first. Sections with both an MP3 and JSON are skipped. Only missing sections are recorded. Individual section choices still allow recording a new version.</p>{/if}
             <p>Includes music and your current narration settings. Tracks play in ascending order, including previously played tracks. Favorites use only this program’s starred songs.</p>
             <p class="hint">Keep this tab visible and the PC awake. Use Spotify playback in this browser on this PC. Other computer sounds will also be captured.</p>
