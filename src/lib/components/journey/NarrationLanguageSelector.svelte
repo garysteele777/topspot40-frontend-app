@@ -24,6 +24,9 @@
         }
         writeLanguagePreference(next);
         const destination = new URL(window.location.href);
+        if (destination.searchParams.has('lang')) {
+            destination.searchParams.set('lang', next);
+        }
         if (destination.searchParams.has('language')) {
             destination.searchParams.set('language', next);
         }

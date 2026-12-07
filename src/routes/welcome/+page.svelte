@@ -2,11 +2,15 @@
     import {goto} from '$app/navigation';
     import {onMount} from 'svelte';
     import PublicJourneyHeader from '$lib/components/journey/PublicJourneyHeader.svelte';
-    import {readStoredLanguagePreference} from '$lib/languagePreferences';
+    import {readStoredLanguagePreference, writeLanguagePreference} from '$lib/languagePreferences';
     import type {Language} from '$lib/types/playback';
+    import type {PageData} from './$types';
 
-    let language: Language = 'en';
-    let hasLanguage = false;
+    export let data: PageData;
+    let storedLanguage: Language | null = null;
+
+    $: language = data.landingLanguage ?? storedLanguage ?? 'en';
+    $: hasLanguage = Boolean(data.landingLanguage ?? storedLanguage);
 
     const copy = {
         en: {
@@ -69,6 +73,11 @@
     }
 
     onMount(() => {
+        if (data.landingLanguage) {
+            writeLanguagePreference(data.landingLanguage);
+            return;
+        }
+
         const savedLanguage = readStoredLanguagePreference();
 
         if (!savedLanguage) {
@@ -76,8 +85,7 @@
             return;
         }
 
-        language = savedLanguage;
-        hasLanguage = true;
+        storedLanguage = savedLanguage;
     });
 </script>
 
