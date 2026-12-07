@@ -63,6 +63,7 @@
     import {createCarModeSpotify} from '$lib/carmode/CarModeSpotify';
     import posthog from 'posthog-js';
     import { captureProgramStarted, captureSpotifyOpen } from '$lib/analytics/posthog';
+    import {campaignFirstPlayDetails, createCampaignFirstPlayReporter} from '$lib/analytics/campaignEvents';
     import {
         programHistoryStore,
         type ProgramKey
@@ -72,7 +73,7 @@
     import {isRadioExperienceDestination} from '$lib/journey/experienceMode';
     import {isSafeJourneyReturnPath} from '$lib/journey/changeMusicReturn.js';
     import {
-        startPlaybackPolling,
+        startPlaybackPolling as startCarModePolling,
         stopPlaybackPolling,
         markUserStartedPlayback,
         stopCurrentNarrationPhase,
@@ -358,6 +359,20 @@
                 settings.playbackMethod
             )
         );
+    }
+
+    const reportCampaignFirstPlay = createCampaignFirstPlayReporter();
+
+    function onCampaignNarrationPlaying(): void {
+        const selection = get(currentSelection);
+        if (!selection || !driveInProgramTitle || localRecorderState.active) return;
+        const automatic = activePlayMode === 'auto' ||
+            (activePlayMode === null && get(playbackSettingsStore).playbackMethod === 'automatic');
+        void reportCampaignFirstPlay(campaignFirstPlayDetails(selection, driveInProgramTitle, automatic));
+    }
+
+    function startPlaybackPolling(options?: Parameters<typeof startCarModePolling>[0]): void {
+        startCarModePolling({...options, onNarrationPlaying: onCampaignNarrationPlaying});
     }
     let reportContext: ContentIssueContext | null = null;
     let reportInitialIssueType: ContentIssueType | undefined;
@@ -1001,8 +1016,9 @@
         setPlaybackPhase: phase => playbackPhase.set(phase),
         setIsPlaying: playing => isPlaying.set(playing),
         resetGuidedReadyState: () => (guidedReady = false),
-        setGuidedReady: ready => (guidedReady = ready)
-        ,onNarrationStart: (phase) => {
+        setGuidedReady: ready => (guidedReady = ready),
+        onNarrationPlaying: onCampaignNarrationPlaying,
+        onNarrationStart: (phase) => {
             setBedVolume(spotlightBedVolume(phase));
         },
         onNarrationComplete: (phase, track) => {

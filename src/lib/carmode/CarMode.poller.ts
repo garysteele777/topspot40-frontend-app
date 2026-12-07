@@ -170,6 +170,7 @@ const SILENT_AUDIO_DATA_URI =
     'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
 
 type QueuedNarrationItem = NarrationQueueItem & {
+    onPlaying?: () => void;
     key: string;
     playbackSessionId: string;
 };
@@ -367,7 +368,8 @@ function finalizeTrackUI(): void {
 function playOneAudio(
     url: string,
     phase: 'set_intro' | 'collection_intro' | 'liner' | 'intro' | 'detail' | 'artist',
-    playbackSessionIdPresent = false
+    playbackSessionIdPresent = false,
+    onPlaying?: () => void
 ): Promise<void> {
     if (!browser) return Promise.resolve();
 
@@ -436,6 +438,7 @@ function playOneAudio(
                 phase,
                 narrationAudioState(audio, playbackSessionIdPresent)
             );
+            onPlaying?.();
         };
 
         let timeAdvancedSent = false;
@@ -602,7 +605,7 @@ async function playNarrationQueue() {
             while (narrationQueue.length > 0 && narrationQueue[0].key === narrationKey) {
                 const item = narrationQueue.shift()!;
                 dlog('🎤 Playing:', item.phase);
-                await playOneAudio(item.url, item.phase, Boolean(item.playbackSessionId));
+                await playOneAudio(item.url, item.phase, Boolean(item.playbackSessionId), item.onPlaying);
                 if (activeNarrationGeneration !== narrationGeneration) return;
             }
 
@@ -644,6 +647,7 @@ async function playNarrationQueue() {
 export function startPlaybackPolling(
     options: {
         guidedLinkOut?: boolean;
+        onNarrationPlaying?: () => void;
         // Interactive Radio's Auto Play timer is the authority that reports
         // Spotify completion; polling still owns narration acknowledgements.
         externalRadioTrackClock?: boolean;
@@ -1019,7 +1023,8 @@ export function startPlaybackPolling(
                             ...narrationItems.map(item => ({
                                 ...item,
                                 key: narrationKey,
-                                playbackSessionId
+                                playbackSessionId,
+                                onPlaying: !item.url.startsWith('/docuseries/cues/') ? options.onNarrationPlaying : undefined
                             }))
                         );
 

@@ -20,7 +20,7 @@ function deferred() {
     return {promise, resolve, reject};
 }
 
-function createNarrationHarness({unlockBed, startBed, playNarration, resetBed = () => {}}) {
+function createNarrationHarness({unlockBed, startBed, playNarration, resetBed = () => {}, onNarrationPlaying}) {
     const playing = [];
     const narration = createCarModeNarration({
         getCurrentTrack: () => track,
@@ -37,6 +37,7 @@ function createNarrationHarness({unlockBed, startBed, playNarration, resetBed = 
         getPlaybackPhase: () => 'intro',
         setPlaybackPhase: () => {},
         setIsPlaying: value => playing.push(value),
+        onNarrationPlaying,
         resetGuidedReadyState: () => {},
         setGuidedReady: () => {}
     });
@@ -106,9 +107,11 @@ test('Spotify handoff resets the bed and invalidates a delayed bed start', async
 test('Guided shows Pause only after narration confirms playback', async () => {
     const narrationDone = deferred();
     let confirmPlayback;
+    let confirmedStarts = 0;
     const {narration, playing} = createNarrationHarness({
         unlockBed: async () => {},
         startBed: async () => {},
+        onNarrationPlaying: () => { confirmedStarts += 1; },
         playNarration: (_url, _fallback, _timing, onPlaybackStarted) => {
             confirmPlayback = onPlaybackStarted;
             return narrationDone.promise;
@@ -117,9 +120,11 @@ test('Guided shows Pause only after narration confirms playback', async () => {
 
     const running = narration.start(track);
     assert.deepEqual(playing, [false]);
+    assert.equal(confirmedStarts, 0);
 
     confirmPlayback();
     assert.deepEqual(playing, [false, true]);
+    assert.equal(confirmedStarts, 1);
 
     narrationDone.resolve();
     await running;
