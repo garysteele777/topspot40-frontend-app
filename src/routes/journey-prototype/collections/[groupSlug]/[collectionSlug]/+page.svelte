@@ -191,6 +191,7 @@
             <div class="state">{text[language].empty}</div>
         {:else}
             <CollectionTrackPreview
+                    {language}
                     {tracks}
                     collectionName={collection.name}
             />

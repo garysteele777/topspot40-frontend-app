@@ -209,8 +209,6 @@
         return request;
     }
     $: artistStoriesEnabled = $playbackSettingsStore.voices.includes('artist');
-    // Session-only game setting: never persist this with playback preferences.
-    let nameThatTuneEnabled = false;
     let artistStoriesPlayed = new Set<string>();
     let guidedSpotifyOpenedThisProgram = false;
     let guidedReady = false;
@@ -1059,14 +1057,6 @@
         return started;
     }
 
-    function startNameThatTuneGuidedSong(): void {
-        // Guided Play keeps the Spotify launch behind the existing user tap.
-        // After that song, Continue runs this track's narration before advance.
-        guidedReady = true;
-        isPlaying.set(false);
-        playbackPhase.set('track');
-        resetGuidedNarrationTiming();
-    }
 
     function openGuidedSpotify(): boolean {
         const track = get(currentTrack);
@@ -1131,11 +1121,6 @@
             sel?.programType === 'RADIO_COL' ||
             sel?.programType === 'RADIO_ARTIST';
 
-        if (nameThatTuneEnabled && !isRadioProgram && track) {
-            const completed = await startGuidedTrack(track);
-            if (completed) await advanceRequestOrRegular();
-            return;
-        }
 
         if (isRadioProgram) {
             await signalTrackFinishedApi({
@@ -1258,10 +1243,6 @@
         const guidedSupported = !isRadioProgram;
 
         if (settings.playbackMethod === 'guided' && guidedSupported) {
-            if (nameThatTuneEnabled) {
-                startNameThatTuneGuidedSong();
-                return;
-            }
             await startGuidedTrack(trackObj);
             return;
         }
@@ -1498,8 +1479,6 @@
             takePausedNarrationPhase: narration.takePausedPhase,
             abandonNarration: narration.abandon,
             startNarration: startGuidedTrack,
-            isNameThatTuneEnabled: () =>
-                nameThatTuneEnabled && !isBackendRadioAutoHandoffSelection(),
             prepareSpotifyWindow: spotify.prepareAutoWindow,
             isMobile: spotify.isMobile,
             openSpotify: openGuidedSpotify,
@@ -1507,7 +1486,7 @@
             returnSpotifyToWaitingPage: spotify.returnToWaitingPage,
             queueNextTrack: queueNextAutoTrack,
             setStatus: message => status.set(message),
-            continueAutoPlayback: localRecorderContinue,
+            continueAutoPlayback: continueAutoPlayback,
             onSpotifyHandoff: track => {
                 const trackDuration = track.durationSeconds ??
                     (track.durationMs ? Math.floor(track.durationMs / 1000) : 0);
@@ -2134,9 +2113,6 @@
         );
     }
 
-    function handleNameThatTuneChange(enabled: boolean): void {
-        nameThatTuneEnabled = enabled;
-    }
 
     async function advancePrivateRadioTrack(trackOverride?: CarModeTrack): Promise<boolean> {
         const track = trackOverride ?? get(currentTrack);
@@ -2917,8 +2893,6 @@
     onMount(async () => {
         console.info('[car-page] build marker main@3ce2b0b mini-player-tap-diagnostic');
 
-        // Each fresh Car Mode visit starts with Name That Tune off.
-        nameThatTuneEnabled = false;
         carScreen = window.matchMedia('(max-width: 1199px)');
         updateCarLayout();
         carScreen.addEventListener('change', updateCarLayout);
@@ -3197,130 +3171,8 @@
     });
 
 
-    // TOPSPOT_LOCAL_RECORDER_V2_BEGIN
-    import LocalProgramRecorder from '$lib/components/car/LocalProgramRecorder.svelte';
-    let localRecorderMounted = false;
-    let localRecorderState = {active: false, done: false, error: '', completed: [] as number[]};
-    let localRecorderPlan: CarModeTrack[] = [];
-    function localRecorderEnabled(): boolean {
-        return import.meta.env.DEV && typeof window !== 'undefined' &&
-            ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-    }
-    function localRecorderSnapshot() {
-        const selection = get(currentSelection);
-        return {...localRecorderState, completed: [...localRecorderState.completed],
-            rank: get(currentTrack)?.rank ?? null, phase: get(playbackPhase), playing: get(isPlaying),
-            status: get(status), language: selection?.language ?? 'en',
-            mode: selection?.mode, context: selection?.context ?? {},
-            preferences: {...get(playbackSettingsStore), artistStoriesEnabled, nameThatTuneEnabled},
-            tracks: get(tracks)};
-    }
-    function localRecorderStop(message = '', closeWindow = true): void {
-        localRecorderState.active = false;
-        if (message) localRecorderState.error = message;
-        autoPlay.cancel();
-        if (closeWindow) spotify.close();
-        else spotify.returnToWaitingPage();
-        nostalgiaTrackClock.stop();
-        activePlayMode = null;
-        guidedReady = false;
-        isPlaying.set(false);
-        playbackPhase.set('idle');
-        stopNarration(); stopBed();
-        status.set(message || 'Recording section finished.');
-    }
-    function localRecorderPrepare(ranks: number[]) {
-        if (!localRecorderEnabled()) throw new Error('Local recorder is not enabled.');
-        if (localRecorderState.active || get(isPlaying)) throw new Error('Stop playback before recording.');
-        if (!['decade_genre', 'collection'].includes(get(currentSelection)?.mode ?? '')) throw new Error('Choose a Nostalgia or Collections program first.');
-        if (requests.length) throw new Error('Clear Requests before recording.');
-        if (!ranks.length || ranks.length > 999 || ranks.some((rank, i) => !Number.isInteger(rank) || rank < 1 || rank > 999 || (i > 0 && rank <= ranks[i - 1])))
-            throw new Error('Recording ranks must be unique and ascending.');
-        const available = get(tracks);
-        const plan = ranks.map(rank => {
-            const matches = available.filter(t => Number(t.rank) === rank);
-            if (matches.length !== 1) throw new Error(`Rank ${rank} is missing or duplicated.`);
-            const track = matches[0];
-            if (!track.spotifyTrackId || !((track.durationSeconds ?? (track.durationMs ? track.durationMs / 1000 : 0)) > 0))
-                throw new Error(`Rank ${rank} has no Spotify ID or duration.`);
-            return track;
-        });
-        localRecorderPlan = plan;
-        stopPlaybackPolling(); resetNarrationPhaseState();
-        localRecorderState = {active: false, done: false, error: '', completed: []};
-        return localRecorderSnapshot();
-    }
-    async function localRecorderStart(): Promise<void> {
-        if (!localRecorderEnabled() || localRecorderState.active || !localRecorderPlan.length) throw new Error('No prepared recording.');
-        localRecorderState.active = true;
-        userStartedPlaybackThisSession = true;
-        currentTrack.set(localRecorderPlan[0]); currentRank.set(localRecorderPlan[0].rank);
-        playbackPhase.set('idle');
-        try { await autoPlay.playSelectedTrack(localRecorderPlan[0], {preserveSpotifyWindow: true}); }
-        catch (error) { localRecorderStop(String(error)); throw error; }
-    }
-    async function localRecorderContinue(): Promise<void> {
-        if (!localRecorderState.active) { await continueAutoPlayback(); return; }
-        try {
-            const expected = localRecorderPlan[localRecorderState.completed.length];
-            if (Number(get(currentTrack)?.rank) !== Number(expected?.rank)) throw new Error('Playback rank changed. Recording stopped.');
-            localRecorderState.completed = [...localRecorderState.completed, Number(expected.rank)];
-            if (localRecorderState.completed.length === localRecorderPlan.length) {
-                localRecorderStop('', false); localRecorderState.done = true; return;
-            }
-            const next = localRecorderPlan[localRecorderState.completed.length];
-            if (!spotify.returnToWaitingPage()) throw new Error('Spotify companion window was closed.');
-            currentTrack.set(next); currentRank.set(next.rank);
-            await autoPlay.playSelectedTrack(next, {preserveSpotifyWindow: true});
-        } catch (error) { localRecorderStop(String(error)); }
-    }
-    // TOPSPOT_ROCK_EN_BATCH_V1: load through the normal program loader without
-    // navigating away from the recorder or losing the reserved Spotify window.
-    async function localRecorderLoadRock(code: string, target: Record<string, any>, cancelled: () => boolean) {
-        const decades = Array.from({length: 8}, (_, i) => `${1950 + i * 10}s`);
-        const index = decades.indexOf(target?.decade_slug);
-        if (!localRecorderEnabled() || cancelled()) throw new Error('Recording cancelled.');
-        if (!/^N-\d{3}$/.test(code) || index < 0 || target?.genre_slug !== 'rock')
-            throw new Error('Invalid Rock batch destination.');
-        if (localRecorderState.active || get(isPlaying)) throw new Error('Stop playback before loading the next program.');
-        if (requests.length) throw new Error('Clear Requests before recording.');
-        const previous = get(currentSelection);
-        const preferences = get(playbackSettingsStore);
-        if (!previous || previous.language !== 'en')
-            throw new Error('English is required for this batch.');
-        localRecorderStop('', false);
-        stopPlaybackPolling();
-        resetSelectionPlaybackState();
-        const selection = {...previous, mode: 'decade_genre' as const, programType: PROGRAM_TYPES.PROGRAM_DG,
-            language: 'en' as const, languages: ['en' as const],
-            context: {decade: target.decade_slug, genre: target.genre_slug},
-            startRank: 1, endRank: 45, currentRank: 1};
-        currentSelection.set(selection);
-        localRecorderPlan = [];
-        localRecorderState = {active: false, done: false, error: '', completed: []};
-        await loadForSelection(selection, 1);
-        await tick();
-        if (cancelled()) throw new Error('Recording cancelled.');
-        if (get(currentSelection) !== selection) throw new Error('Program changed while loading.');
-        if (!get(tracks).length) throw new Error(`${code}: track loading failed. Batch stopped.`);
-        const url = programCodeUrlFromPreferences({kind: 'nostalgia', target}, 'en', preferences);
-        if (url) replaceState(url, {});
-        return localRecorderSnapshot();
-    }
-    const localRecorderController = {snapshot: localRecorderSnapshot, prepare: localRecorderPrepare,
-        reserve: () => spotify.prepareAutoWindow(), start: localRecorderStart,
-        stop: (message = '') => localRecorderStop(message), loadRock: localRecorderLoadRock};
-    onMount(() => {
-        localRecorderMounted = localRecorderEnabled();
-        return () => { if (localRecorderState.active) localRecorderStop('Recording page closed.'); };
-    });
-    // TOPSPOT_LOCAL_RECORDER_V2_END
 </script>
-<!-- TOPSPOT_LOCAL_RECORDER_V2_UI_BEGIN -->
-{#if localRecorderMounted}
-    <LocalProgramRecorder controller={localRecorderController} />
-{/if}
-<!-- TOPSPOT_LOCAL_RECORDER_V2_UI_END -->
+
 
 <svelte:head>
     <meta name="robots" content="noindex,follow"/>
@@ -3405,10 +3257,8 @@
                         {artistStoriesEnabled}
                         introEnabled={settings.voices.includes('intro')}
                         onIntroChange={(enabled) => playbackSettingsStore.update(current => ({...current, voices: [...current.voices.filter(part => part !== 'intro'), ...(enabled ? ['intro' as const] : [])]}))}
-                        {nameThatTuneEnabled}
                         onDetailLengthChange={(value) => { handleDetailLengthChange(value); if ($currentSelection.programType === 'RADIO_ARTIST') currentSelection.update(selection => selection ? {...selection, context: {...selection.context, artistDetailLength: value}} : selection); }}
                         onArtistStoriesChange={handleArtistStoriesChange}
-                        onNameThatTuneChange={handleNameThatTuneChange}
                         onArtistBioLengthChange={(value) => {
                             if ($currentSelection.programType === PROGRAM_TYPES.PROGRAM_ARTIST) {
                                 if (spotlightBioLength === value) return;

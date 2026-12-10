@@ -8,12 +8,12 @@ test('Spotlight exposes Short/Long bio controls with Short selected by default',
     try {
         const {default: Header} = await server.ssrLoadModule('/src/lib/components/car/CarModeHeader.svelte');
         const {render} = await server.ssrLoadModule('svelte/server');
-        const props = {mode: 'artist_spotlight', programType: 'PROGRAM_ARTIST', language: 'en', onDetailLengthChange() {}, onArtistStoriesChange() {}, onNameThatTuneChange() {}};
+        const props = {mode: 'artist_spotlight', programType: 'PROGRAM_ARTIST', language: 'en', onDetailLengthChange() {}, onArtistStoriesChange() {}};
         const initial = render(Header, {props}).body;
         assert.match(initial, /Artist bio:/);
         assert.match(initial, /aria-pressed="true"[^>]*>Short<\/button>/);
         assert.match(initial, /aria-pressed="false"[^>]*>Long<\/button>/);
-        assert.match(initial, /Name That Tune:/);
+        assert.doesNotMatch(initial, /Name That Tune:/i);
         assert.doesNotMatch(initial, /Narration options/);
         const changed = render(Header, {props: {...props, detailLength: 'off', artistBioLength: 'long'}}).body;
         assert.match(changed, /aria-pressed="true"[^>]*>Long<\/button>/);

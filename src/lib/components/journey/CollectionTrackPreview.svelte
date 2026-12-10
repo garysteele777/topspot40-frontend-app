@@ -5,6 +5,7 @@
 
     export let tracks: TrackPreview[] = [];
     export let collectionName = '';
+    export let language: 'en' | 'es' | 'ptbr' = 'en';
 
     $: jukeboxTracks = tracks.map((track): CarModeTrack => ({
         id: null,
@@ -13,12 +14,13 @@
         trackName: track.trackName,
         artistName: track.artistName,
         albumArtwork: null,
-        spotifyTrackId: null
+        spotifyTrackId: track.spotifyTrackId ?? null
     }));
 </script>
 
 <DriveInJukeboxPanel
         tracks={jukeboxTracks}
+        {language}
         variant="embedded"
         eyebrow="TopSpot40 Collection"
         heading="Program Contents"

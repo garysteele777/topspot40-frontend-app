@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SpotifyAttribution from './SpotifyAttribution.svelte';
     import MiniPlayer from '$lib/components/MiniPlayer.svelte';
     import CarModeTrackMeta from './CarModeTrackMeta.svelte';
     import CarModeNarration from './CarModeNarration.svelte';
@@ -321,6 +322,10 @@
                     {phase}
                     language={$currentSelection?.language ?? 'en'}
             />
+            <SpotifyAttribution
+                trackId={currentTrack?.spotifyTrackId}
+                language={$currentSelection?.language ?? 'en'}
+            />
         </div>
     </div>
 
@@ -390,6 +395,7 @@
                 </div>
 
                 <TrackListPanel
+                        language={$currentSelection?.language ?? "en"}
                         {tracks}
                         {currentTrack}
                         {onJumpToTrack}
