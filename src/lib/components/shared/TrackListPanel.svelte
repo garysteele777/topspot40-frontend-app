@@ -1,4 +1,6 @@
 <script lang="ts">
+    import SpotifyAttribution from "$lib/components/car/SpotifyAttribution.svelte";
+    export let language: string = "en";
     import type {CarModeTrack} from '$lib/carmode/CarMode.store';
     import {
         isFavorite,
@@ -49,8 +51,12 @@
                 role="button"
                 tabindex="0"
                 class:active={isCurrentTrack(t)}
-                on:click={() => handleJump(t)}
+                on:click={(e) => {
+                    if (e.target instanceof Element && e.target.closest("a")) return;
+                    handleJump(t);
+                }}
                 on:keydown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         handleJump(t);
@@ -90,6 +96,9 @@
                 {#if t.favoriteGroup}<small>{t.favoriteGroup.replaceAll('|', ' • ').replaceAll('_', ' ')} • #{t.sourceRank}</small>{/if}
             </span>
             <span class="artist">{t.artistName}</span>
+            <div class="spotify-track-link">
+                <SpotifyAttribution trackId={t.spotifyTrackId} {language} compact={true} logoOnly={true}/>
+            </div>
         </div>
     {/each}
 </div>
@@ -178,5 +187,38 @@
 
     .artist {
         opacity: 0.75;
+    }
+
+    .spotify-track-link {
+        grid-column: 4 / -1;
+        min-width: 0;
+    }
+
+    .without-favorites .spotify-track-link {
+        grid-column: 3 / -1;
+    }
+
+    .spotify-track-link:empty {
+        display: none;
+    }
+
+    @media (max-width: 480px) {
+        .track-row {
+            grid-template-columns: 28px 24px 32px minmax(0, 1.25fr) minmax(0, 1fr);
+            gap: 5px;
+            padding: 8px 6px;
+        }
+
+        .track-row.without-favorites {
+            grid-template-columns: 28px 32px minmax(0, 1.25fr) minmax(0, 1fr);
+        }
+
+        .title, .artist {
+            overflow-wrap: anywhere;
+        }
+
+        .track-row-header {
+            font-size: 10px;
+        }
     }
 </style>

@@ -32,5 +32,6 @@ export type CollectionTrackPreview = {
     rank: number;
     trackName: string;
     artistName: string;
+    spotifyTrackId?: string | null;
 };
 

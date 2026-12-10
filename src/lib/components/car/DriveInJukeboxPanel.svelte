@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SpotifyAttribution from "./SpotifyAttribution.svelte";
     import {onDestroy, onMount, tick} from 'svelte';
     import type {CarModeTrack} from '$lib/carmode/CarMode.store';
     import {
@@ -267,11 +268,7 @@
                 </div>
 
                 <div class="header-actions">
-                    <!-- TOPSPOT_LOCAL_RECORDER_V2_BUTTON_BEGIN -->
-                    {#if import.meta.env.DEV && typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (programType === 'DG' || programType === 'COL') && !embedded}
-                        <button type="button" class="export-button" on:click={() => window.dispatchEvent(new CustomEvent('topspot-open-recorder', {detail: {name: catalogLookupName}}))}>● Record Program</button>
-                    {/if}
-                    <!-- TOPSPOT_LOCAL_RECORDER_V2_BUTTON_END -->
+
                     <div class="export-wrapper">
                         <button
                                 type="button"
@@ -326,6 +323,7 @@
                     {#each pendingRequests as {track: request, index}, pendingIndex}
                         <div class="request-row">
                             <span>#{request.rank} <strong>{displayTrackListTitle(request.trackName, request.rank)}</strong> — {displayTrackListArtist(request.artistName)}</span>
+                            <SpotifyAttribution trackId={request.spotifyTrackId} {language} compact={true}/>
                             <div class="request-controls">
                                 <button type="button" disabled={pendingIndex === 0} on:click={() => onMoveRequest?.(index, -1)}>{requestsText.moveUp}</button>
                                 <button type="button" disabled={pendingIndex === pendingRequests.length - 1} on:click={() => onMoveRequest?.(index, 1)}>{requestsText.moveDown}</button>
@@ -352,8 +350,12 @@
                             role="button"
                             tabindex={embedded ? undefined : 0}
                             aria-disabled={embedded}
-                            on:click={() => chooseTrack(track)}
+                            on:click={(event) => {
+                                if (event.target instanceof Element && event.target.closest("a")) return;
+                                chooseTrack(track);
+                            }}
                             on:keydown={(event) => {
+                            if (event.target instanceof Element && event.target.closest('a')) return;
                             if (!embedded && (event.key === 'Enter' || event.key === ' ')) {
                                 event.preventDefault();
                                 chooseTrack(track);
@@ -383,7 +385,8 @@
                             </button>
                         {/if}
 
-                        <span class="status-icons">
+                        <div class="status-icons">
+                            <SpotifyAttribution trackId={track.spotifyTrackId} {language} compact={true} logoOnly={true}/>
                             {#if isCurrent(track)}
                                 <span class="now-playing">{copy.playing}</span>
                             {:else if isPlayed(track.rank)}
@@ -423,7 +426,7 @@
                                 ★
                             </button>
                             {/if}
-                        </span>
+                        </div>
                     </div>
                 {/each}
                 {#if visibleTracks.length === 0}
@@ -778,9 +781,8 @@
         height: 100%;
         max-height: clamp(38px, 5.4dvh, 68px);
         aspect-ratio: 1 / 1;
-        object-fit: cover;
+        object-fit: contain;
         border: 1px solid rgba(255, 224, 148, 0.55);
-        border-radius: 5px;
         background: #1b110c;
     }
 
@@ -1091,6 +1093,37 @@
 
         .request-row {
             flex-direction: column;
+        }
+    }
+
+    @media (orientation: landscape) {
+        .selection-card {
+            grid-template-rows: minmax(0, 1fr);
+            padding-block: 3px;
+        }
+
+        .selection-card > img {
+            min-height: 0;
+            max-height: 100%;
+            box-sizing: border-box;
+            object-fit: contain;
+        }
+
+        .selection-card .track-copy {
+            gap: 2px;
+            line-height: 1.1;
+            min-height: 0;
+        }
+
+        .selection-card .favorite {
+            width: 36px;
+            height: 36px;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+        .selection-card .status-icons {
+            min-height: 0;
         }
     }
 </style>

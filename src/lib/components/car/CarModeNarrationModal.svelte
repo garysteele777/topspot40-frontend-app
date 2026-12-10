@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SpotifyAttribution from "./SpotifyAttribution.svelte";
     import {onMount, tick} from 'svelte';
     import {fade, fly} from 'svelte/transition';
     import type {CarModeTrack} from '$lib/carmode/CarMode.store';
@@ -273,6 +274,7 @@
 
             <div class="album-text">
                 <h2 id="narration-modal-title" class="track-title">{track?.trackName}</h2>
+                <SpotifyAttribution trackId={track?.spotifyTrackId} language={primaryLanguage}/>
                 <p class="track-artist">{track?.artistName}</p>
             </div>
         </div>
@@ -437,15 +439,15 @@
         aspect-ratio: 16 / 9;
         margin: 0 auto;
         overflow: hidden;
-        border-radius: 18px;
+        border-radius: 0;
     }
 
 
     .hero-art {
         width: 100%;
         height: 100%;
-        object-fit: cover;
-        object-position: center 20%;
+        object-fit: contain;
+        object-position: center;
         display: block;
     }
 
@@ -459,7 +461,7 @@
     @media (max-width: 640px) {
         .hero-wrap {
             max-height: 42vh;
-            border-radius: 14px;
+            border-radius: 0;
         }
 
         .track-title {

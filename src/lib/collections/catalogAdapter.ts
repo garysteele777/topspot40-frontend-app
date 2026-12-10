@@ -96,7 +96,8 @@ export async function loadCollectionTrackPreview(params: {
         rankingId: track.rankingId,
         rank: track.rank ?? 0,
         trackName: track.trackName ?? '',
-        artistName: track.artistName ?? ''
+        artistName: track.artistName ?? '',
+        spotifyTrackId: track.spotifyTrackId ?? null
     }));
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SpotifyAttribution from './SpotifyAttribution.svelte';
     import CarModeNarrationModal from './CarModeNarrationModal.svelte';
     import DriveInJukeboxPanel from '$lib/components/car/DriveInJukeboxPanel.svelte';
     import ReportProblemButton from './ReportProblemButton.svelte';
@@ -287,6 +288,10 @@
         <div class="track-copy">
             <h1>{currentTrack?.trackName ?? 'Ready to begin'}</h1>
             <h2>{currentTrack?.artistName ?? 'TopSpot40'}</h2>
+            <SpotifyAttribution
+                trackId={currentTrack?.spotifyTrackId}
+                {language}
+            />
 
             {#if radioSetNumber && radioSetLabel}
                 <div class="radio-set-info">Set {radioSetNumber}: {radioSetLabel}</div>

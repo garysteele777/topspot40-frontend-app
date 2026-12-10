@@ -29,11 +29,9 @@
     export let artistStoriesEnabled = false;
     export let introEnabled = true;
     export let onIntroChange: (enabled: boolean) => void = () => {};
-    export let nameThatTuneEnabled = false;
     export let narrationOptionsLocked = false;
     export let onDetailLengthChange: (value: 'off' | 'short' | 'long') => void;
     export let onArtistStoriesChange: (value: boolean) => void;
-    export let onNameThatTuneChange: (value: boolean) => void;
     export let onArtistBioLengthChange: (value: 'off' | 'short' | 'long') => void = () => {};
 
     const spotlightCopy = {
@@ -121,11 +119,9 @@
                 {#each ['off', 'short', 'long'] as value}
                     <button disabled={narrationOptionsLocked} aria-pressed={artistBioLength === value} class:selected={artistBioLength === value} on:click={() => onArtistBioLengthChange(value as 'off' | 'short' | 'long')}>{spotlightCopy[language][value as 'off' | 'short' | 'long']}</button>
                 {/each}
-                <span>Name That Tune:</span>
-                <button disabled={narrationOptionsLocked} aria-pressed={nameThatTuneEnabled} class:selected={nameThatTuneEnabled} on:click={() => onNameThatTuneChange(!nameThatTuneEnabled)}>{nameThatTuneEnabled ? spotlightCopy[language].on : spotlightCopy[language].off}</button>
             </div>
         {:else}
-            <NarrationOptions {introEnabled} {onIntroChange} {language} {detailLength} {artistStoriesEnabled} {nameThatTuneEnabled} {narrationOptionsLocked} {onDetailLengthChange} {onArtistStoriesChange} {onNameThatTuneChange}/>
+            <NarrationOptions {introEnabled} {onIntroChange} {language} {detailLength} {artistStoriesEnabled} {narrationOptionsLocked} {onDetailLengthChange} {onArtistStoriesChange}/>
         {/if}
 
     </div>
