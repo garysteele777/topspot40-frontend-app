@@ -363,7 +363,7 @@
 
     function onCampaignNarrationPlaying(): void {
         const selection = get(currentSelection);
-        if (!selection || !driveInProgramTitle || localRecorderState.active) return;
+        if (!selection || !driveInProgramTitle) return;
         const automatic = activePlayMode === 'auto' ||
             (activePlayMode === null && get(playbackSettingsStore).playbackMethod === 'automatic');
         void reportCampaignFirstPlay(campaignFirstPlayDetails(selection, driveInProgramTitle, automatic));
