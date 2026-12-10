@@ -111,7 +111,12 @@ test('welcome explains transparent Spotify playback and device behavior in each 
         for (const assertion of assertions) assert.match(welcomePage, assertion);
     }
 
-    assert.match(welcomePage, /class="device-notice">\{copy\[language\]\.deviceNotice\}<\/p>\s*<button class="primary-action"/);
+    const hero = welcomePage.match(/<section class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.match(hero, /<h1 id="welcome-title">\{copy\[language\]\.hero\}<\/h1>\s*<button class="primary-action" type="button" on:click=\{startExploring\}>\{copy\[language\]\.start\}<\/button>\s*<p class="free-message">/);
+    assert.doesNotMatch(hero, /deviceNotice|heroSpotifyNote/);
+    assert.match(hero, /shortSpotifyNote/);
+    assert.match(welcomePage, /class="content-section listening"[\s\S]*?class="device-notice">\{copy\[language\]\.deviceNotice\}/);
+    assert.match(welcomePage, /class="content-section listening"[\s\S]*?\{copy\[language\]\.heroSpotifyNote\}/);
     assert.match(welcomePage, /class="content-section listening"[\s\S]*?class="listening-grid"[\s\S]*?\{copy\[language\]\.guidedPlay\}[\s\S]*?\{copy\[language\]\.autoPlay\}[\s\S]*?class="docuseries-playback-note">\{copy\[language\]\.docuseriesPlaybackNote\}/);
 });
 
