@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const window = new Window({url: 'http://localhost:5173'});
 for (const name of ['window', 'document', 'navigator', 'Node', 'Element', 'HTMLElement',
     'HTMLMediaElement', 'HTMLAudioElement', 'Text', 'Comment', 'DocumentFragment', 'Event',
-    'CustomEvent', 'MutationObserver']) {
+    'CustomEvent', 'MutationObserver', 'customElements']) {
     Object.defineProperty(globalThis, name, {value: name === 'window' ? window : window[name], configurable: true});
 }
 globalThis.requestAnimationFrame = callback => setTimeout(callback, 0);
@@ -34,6 +34,10 @@ const bundled = await build({
             const path = `${root}src/lib/${args.path.slice(5)}`;
             return {path: existsSync(path) ? path : `${path}.ts`};
         });
+        builder.onResolve({filter: /^posthog-js$/}, () => ({path: 'posthog', namespace: 'test-analytics'}));
+        builder.onLoad({filter: /.*/, namespace: 'test-analytics'}, () => ({
+            contents: 'export default {capture: (...args) => globalThis.__campaignEvents.push(args)};'
+        }));
         builder.onResolve({filter: /^\$app\/navigation$/}, () => ({path: 'navigation', namespace: 'test-app'}));
         builder.onLoad({filter: /.*/, namespace: 'test-app'}, () => ({contents: 'export async function goto(path) { globalThis.__docNavigation = path; }'}));
         builder.onLoad({filter: /\.svelte$/}, async args => ({contents: compile(await readFile(args.path, 'utf8'),
@@ -85,14 +89,15 @@ async function waitFor(predicate) {
     }
     assert.fail(`Condition did not become true. UI: ${target?.textContent}`);
 }
-async function open(search, completed = {}) {
+async function open(search, completed = {}, campaign = null) {
     requested = [];
+    globalThis.__campaignEvents = [];
     window.localStorage.clear();
     window.localStorage.setItem('ts_docuseries_history_v1', JSON.stringify(completed));
     docuseriesHistoryStore.set({});
     target = window.document.createElement('div');
     window.document.body.append(target);
-    instance = mount(Player, {target, props: {search}});
+    instance = mount(Player, {target, props: {search, campaign}});
     await waitFor(() => target.querySelector('.controls button') && !target.querySelector('.controls button').disabled);
     return target.querySelector('audio');
 }
@@ -243,4 +248,36 @@ test('Stop during group cue restarts the opening; Next during the opening skips 
         await waitFor(() => audio.src.endsWith('/story_1.mp3'));
         assert.deepEqual(JSON.parse(window.localStorage.getItem('ts_docuseries_history_v1')), {});
     } finally {await close();}
+});
+
+
+test('campaign player starts the localized narration directly and records one actual start', async () => {
+    for (const [id, language, slug, signupLabel] of [
+        ['es-mx-us', 'es', 'history_of_corrido', 'Crear cuenta gratis'],
+        ['pt-br', 'pt-BR', 'story_of_samba', 'Criar conta grátis']
+    ]) {
+        try {
+            const search = new URLSearchParams({slug, language}).toString();
+            const audio = await open(search, {}, {id, qa: true});
+            assert.deepEqual(globalThis.__campaignEvents, []);
+            const cta = target.querySelector('.controls a');
+            assert.equal(cta.getAttribute('href'), `/signup-official?campaign=${id}&qa=1`);
+            assert.equal(cta.textContent.trim(), signupLabel);
+
+            target.querySelector('.controls button').click();
+            await waitFor(() => audio.src.endsWith(`/${slug}.mp3`) && !audio.paused);
+            assert.equal(requested[0].searchParams.get('language'), language);
+            assert.deepEqual(globalThis.__campaignEvents.map(([event]) => event), [
+                'campaign_story_play_requested', 'campaign_story_started'
+            ]);
+            assert.equal(globalThis.__campaignEvents[1][1].campaign, id);
+
+            target.querySelector('.controls button').click();
+            target.querySelector('.controls button').click();
+            await waitFor(() => !audio.paused);
+            assert.equal(globalThis.__campaignEvents.length, 2);
+        } finally {
+            await close();
+        }
+    }
 });
