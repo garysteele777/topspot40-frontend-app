@@ -1,5 +1,6 @@
 <script lang="ts">
         import { goto } from '$app/navigation';
+        import { page } from '$app/stores';
         import { onMount } from 'svelte';
         import { getBackendUrl } from '$lib/config';
         import { readLanguagePreference } from '$lib/languagePreferences';
@@ -7,6 +8,8 @@
         import posthog from 'posthog-js';
         import { identifyPostHogUser } from '$lib/analytics/posthog';
         import { reportCampaignSignup } from '$lib/analytics/campaignEvents';
+        import { initializePostHog } from '$lib/analytics/posthog';
+        import { campaignProgram, campaignVisit, captureCampaignStage } from '$lib/analytics/campaignFunnel';
 
         let language: 'en' | 'es' | 'pt-BR' = 'en';
         let email = '';
@@ -17,6 +20,7 @@
         let isLoading = false;
         let errorMessage = '';
         let statusMessage = '';
+        $: visit = campaignVisit($page.url.searchParams.get('campaign'), $page.url.searchParams);
 
         const copy = {
                 en: {
@@ -31,6 +35,12 @@
         } as const;
 
         onMount(() => {
+                if (visit) {
+                        language = campaignProgram(visit).language;
+                        initializePostHog(posthog);
+                        captureCampaignStage(posthog, visit, 'signup_opened');
+                        return;
+                }
                 const savedLanguage = readLanguagePreference();
                 language = savedLanguage === 'es' ? 'es' : savedLanguage === 'ptbr' ? 'pt-BR' : 'en';
         });
@@ -65,6 +75,7 @@
                 }
 
                 isLoading = true;
+                captureCampaignStage(posthog, visit, 'code_requested');
 
                 try {
                         const { error } = await supabase.auth.signInWithOtp({
@@ -80,6 +91,7 @@
 
                         email = normalizedEmail;
                         codeRequested = true;
+                        captureCampaignStage(posthog, visit, 'code_sent');
                         statusMessage =
                                 copy[language].checkEmail;
                 } catch (error) {
@@ -90,10 +102,11 @@
                                 message?: string;
                         };
 
-                        if (
-                                authError?.status === 429 ||
-                                authError?.message?.toLowerCase().includes('seconds')
-                        ) {
+                        const rateLimited = authError?.status === 429 ||
+                                authError?.message?.toLowerCase().includes('seconds');
+                        captureCampaignStage(posthog, visit, 'code_send_failed', rateLimited ? 'rate_limited' : 'request_failed');
+
+                        if (rateLimited) {
                                 errorMessage =
                                         copy[language].wait;
                         } else {
@@ -117,6 +130,8 @@
                 }
 
                 isLoading = true;
+                let failureStage: 'code_verification_failed' | 'account_creation_failed' | null = 'code_verification_failed';
+                captureCampaignStage(posthog, visit, 'code_submitted');
 
                 try {
                         const { data, error } = await supabase.auth.verifyOtp({
@@ -137,6 +152,8 @@
                                 );
                         }
 
+                        failureStage = 'account_creation_failed';
+                        captureCampaignStage(posthog, visit, 'code_verified');
                         const response = await fetch(
                                 `${getBackendUrl()}/api/auth/supabase/signup`,
                                 {
@@ -163,14 +180,16 @@
                                 );
                         }
 
+                        failureStage = null;
                         if (
                                 result?.created === true &&
                                 typeof result?.user_id === 'string'
                         ) {
                                 try {
-                                        reportCampaignSignup(language);
+                                        if (!visit?.qa) reportCampaignSignup(language);
                                         identifyPostHogUser(posthog, { id: result.user_id });
-                                        posthog.capture('signup_completed', { language });
+                                        captureCampaignStage(posthog, visit, 'signup_completed');
+                                        if (!visit?.qa) posthog.capture('signup_completed', { language });
                                 } catch (analyticsError) {
                                         console.error('Unable to record completed signup:', analyticsError);
                                 }
@@ -183,6 +202,7 @@
                         }
                 } catch (error) {
                         console.error('Unable to complete sign-up:', error);
+                        if (failureStage) captureCampaignStage(posthog, visit, failureStage);
 
                         errorMessage =
                                 error instanceof Error

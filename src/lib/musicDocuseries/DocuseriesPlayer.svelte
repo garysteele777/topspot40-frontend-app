@@ -1,6 +1,8 @@
 <script lang="ts">
     import {onMount, onDestroy} from 'svelte';
     import {goto} from '$app/navigation';
+    import posthog from 'posthog-js';
+    import {campaignProgram, campaignSignupUrl, captureCampaignStage, type CampaignVisit} from '$lib/analytics/campaignFunnel';
     import {backendUrl} from '$lib/api/backendBase';
     import {readLanguagePreference} from '$lib/languagePreferences';
     import {loadMusicDocuseriesCollections, loadMusicDocuseriesStories} from './catalogAdapter';
@@ -18,11 +20,13 @@
     import {musicDocuseriesCollectionName} from '$lib/config/musicDocuseriesJourney';
 
     export let search: string;
+    export let campaign: CampaignVisit | null = null;
     type Recording = {ok: boolean; title?: string; slug?: string; story_text?: string; duration_seconds?: number;
         tts_bucket?: string; tts_key?: string; artwork_url?: string; bed_bucket?: string; bed_key?: string;
         has_youtube_video?: boolean; youtube_url?: string};
     const storageBase = 'https://iizlnzmmhkzedqkolgir.supabase.co/storage/v1/object/public/';
-    let language: Language = 'en';
+    let language: Language = campaign ? (campaignProgram(campaign).language === 'es' ? 'es' : 'ptbr') : 'en';
+    let campaignStoryStarted = false;
     let collection = '';
     let groupName = '';
     let returnTo = '/journey-prototype/music-docuseries';
@@ -52,7 +56,10 @@
     $: text = docuseriesText[language];
     $: currentSlug = queue[index]?.slug ?? '';
     $: complete = Boolean($docuseriesHistoryStore[currentSlug]);
-    $: title = introduction ? text.introduction : docuseriesStoryTitle(currentSlug, story?.title ?? queue[index]?.title ?? groupName, language);
+    $: title = introduction ? text.introduction : docuseriesStoryTitle(
+        currentSlug || (campaign ? campaignProgram(campaign).story : ''),
+        story?.title ?? queue[index]?.title ?? groupName, language
+    );
     $: nextStory = queue[introduction ? index : index + 1];
     $: code = introduction ? null : docuseriesCodeForSlug(currentSlug);
     $: progress = duration > 0 ? Math.min(100, currentTime / duration * 100) : 0;
@@ -120,11 +127,16 @@
             await audio.play();
             if (disposed || token !== run) return;
             playing = true;
+            if (campaign && activeSlug && !campaignStoryStarted) {
+                campaignStoryStarted = true;
+                captureCampaignStage(posthog, campaign, 'story_started');
+            }
             if (bed.getAttribute('src')) void bed.play().catch(() => {});
         } catch {
             if (!disposed && token === run && !message) {
                 playing = false;
                 message = text.blocked;
+                captureCampaignStage(posthog, campaign, 'story_unavailable');
             }
         }
     }
@@ -167,7 +179,12 @@
         if (disposed || token !== run) return;
         story = recording;
         loading = false;
-        if (!story) { started = false; message = text.unavailable; return; }
+        if (!story) {
+            started = false;
+            message = text.unavailable;
+            captureCampaignStage(posthog, campaign, 'story_unavailable');
+            return;
+        }
         if (withStoryCue) {
             cue = 'story';
             audio.volume = 0.45;
@@ -187,7 +204,12 @@
     async function toggle() {
         if (playing) { pause(); return; }
         if (finished) { index = 0; introPending = mode === 'all'; groupCuePending = Boolean(mode); }
-        if (!started || finished) { await startCurrent(); return; }
+        if (!started || finished) {
+            captureCampaignStage(posthog, campaign, 'story_play_requested');
+            // Give ad visitors the narration immediately after their Play tap.
+            await startCurrent(!campaign);
+            return;
+        }
         message = '';
         await playAudio(run);
     }
@@ -220,7 +242,11 @@
         if (cue || introduction) {
             // An absent introduction must not prevent the group from playing.
             void startCurrent(cue !== 'story');
-        } else { started = false; message = text.unavailable; }
+        } else {
+            started = false;
+            message = text.unavailable;
+            captureCampaignStage(posthog, campaign, 'story_unavailable');
+        }
     }
 
     function setMediaMetadata() {
@@ -272,7 +298,10 @@
                 if (queue.length) story = await recordingFor(queue[0].slug);
                 if (disposed) return;
                 if (!queue.length) message = text.empty;
-                else if (!story) message = text.unavailable;
+                else if (!story) {
+                    message = text.unavailable;
+                    captureCampaignStage(posthog, campaign, 'story_unavailable');
+                }
             } catch { if (!disposed) message = text.unavailable; }
             finally { if (!disposed) loading = false; }
         })();
@@ -297,7 +326,9 @@
     on:play={() => playing = true} on:loadedmetadata={trackCompletion} on:error={audioError}></audio>
 <audio bind:this={bed} loop preload="none"></audio>
 <div class="doc-player">
-    <button class="secondary" on:click={() => { stop(); void goto(returnTo); }}>← {text.back}</button>
+    {#if !campaign}
+        <button class="secondary" on:click={() => { stop(); void goto(returnTo); }}>← {text.back}</button>
+    {/if}
     <section class="player-card">
         <p class="label">{docuseriesCatalogText[language].label}{code ? ` · ${code}` : ''}</p>
         {#if mode}<p>{groupName} · {mode === 'all' ? text.playAll : text.playUnheard}</p>{/if}
@@ -306,6 +337,9 @@
             <img src={introduction ? musicDocuseriesCollectionArtwork(collection) : story?.artwork_url} alt=""/>
         {/if}
         <h1>{title}</h1>
+        {#if campaign}
+            <p>{language === 'es' ? 'Escucha gratis, sin cuenta ni Spotify.' : 'Ouça grátis, sem conta e sem Spotify.'}</p>
+        {/if}
         {#if complete && !introduction}<p class="complete">✓ {text.complete}</p>{/if}
         {#if mode && queue.length && !introduction}<p>{text.story} {index + 1} {text.of} {queue.length}</p>{/if}
         {#if started && !cue}<progress value={progress} max="100" aria-label={title}></progress><p>{time(currentTime)} / {time(duration)}</p>
@@ -317,6 +351,11 @@
                 <button disabled={loading} on:click={toggle}>{playing ? `⏸ ${text.pause}` : started ? `▶ ${text.resume}` : `▶ ${mode ? text.start : text.play}`}</button>
                 {#if started}<button class="secondary" on:click={stop}>■ {text.stop}</button>{/if}
                 {#if mode && !finished && (introduction || index + 1 < queue.length)}<button class="secondary" disabled={loading} on:click={next}>{text.next} →</button>{/if}
+            {/if}
+            {#if campaign}
+                <a class="secondary" href={campaignSignupUrl(campaign)}>
+                    {language === 'es' ? 'Crear cuenta gratis' : 'Criar conta grátis'}
+                </a>
             {/if}
         </div>
         {#if mode && !finished && nextStory}
